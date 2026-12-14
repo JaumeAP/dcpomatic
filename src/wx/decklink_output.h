@@ -51,10 +51,9 @@ class DeckLinkOutput
 {
 public:
 	/** @param device Display name of the device, as devices() gives it.
-	 *  @param hd true to send 1920x1080 (with the DCP scaled to fit), false to send the DCP's own size.
 	 *  Throws std::runtime_error if the driver is not installed or the device is not there.
 	 */
-	DeckLinkOutput(std::string const& device, bool hd);
+	explicit DeckLinkOutput(std::string const& device);
 	~DeckLinkOutput();
 
 	DeckLinkOutput(DeckLinkOutput const&) = delete;
@@ -72,7 +71,6 @@ private:
 	bool set_mode(dcp::Size size, int frame_rate);
 
 	IDeckLinkOutput* _output = nullptr;
-	bool const _hd;
 
 	/** The size of the device's current mode, if its output is enabled */
 	boost::optional<dcp::Size> _mode_size;
