@@ -78,12 +78,17 @@ From the CP2210 User Manual 020-100410-08 Rev. 1 (05-2014), appendix A.
    SD). DCI 2048 x 1080 at 24 and 48 is listed only at 12-bit 4:4:4 XYZ (SMPTE 428-9).
 1. Dual link (both cables): all the formats in 4:4:4 Y'CbCr or RGB at 10 or 12 bits, 2048 x 1080
    included; also 4:2:2 Y'CbCr at 10 or 12 bits, 1920 x 1080 at 47.96 or 48.
-1. 3D: 4:2:2 Y'CbCr 10-bit per eye, one cable per eye.
+1. 3D: 4:2:2 Y'CbCr 10-bit per eye, one cable per eye. The manual's predefined 3D channels
+   ("3D Flat 1998x1080" and "3D Scope 2048x858", section 4.11) use input `292-Dual`, data format
+   `YCrCb 4:2:2 10 bits x2` and colour space `YCxCz Inverse ICT`: each HD-SDI cable then carries
+   one eye's 2K flat or scope picture at 10-bit 4:2:2, which suggests that one cable can carry a
+   2K DCI picture at 10 bits.
 
 With the Mini Monitor 4K (one SDI output, no dual link) into HD-SDI A:
 
-1. The player sends 2K DCI (2048 x 1080 at 24) as 10-bit 4:2:2 Y'CbCr. The manual does not list
-   that format for one cable: only a test on the projector can tell whether it is accepted.
+1. The player sends 2K DCI (2048 x 1080 at 24) as 10-bit 4:2:2 Y'CbCr. Table A.1 does not list
+   that format for one cable in 2D, but the 3D channels carry 2K pictures at 10-bit 4:2:2 on each
+   cable: only a test on the projector can tell whether a 2D channel accepts it.
 1. 1920 x 1080 at 24, 10-bit 4:2:2 Y'CbCr, is listed and would work; the player would then have to
    scale a 1998-wide frame to 1920 (not implemented).
 1. Native 2K DCI at 12-bit 4:4:4 needs a card with dual-link HD-SDI output (SMPTE 372M), which the
