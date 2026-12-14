@@ -106,10 +106,10 @@ the PCIe counterpart of the UltraStudio 4K Extreme 3 for the player's dual-link 
    2D/3D switchable.
 1. SDI compliance includes SMPTE 292M and SMPTE 372M (HD dual link). The tech specs give no list
    of SDI rates, so 1.5G is not stated in so many words.
-1. Colour: 8, 10 and 12-bit RGB 4:4:4 and 8 and 10-bit YUV 4:2:2 in all 2K and 4K modes.
-   Colour spaces Rec. 601, Rec. 709, Rec. 2020.
-1. Cinema formats: 2K DCI at 23.98, 24, 25, 29.97, 30, 47.95, 48, 50, 59.94, 60, 95.90, 96, 100,
-   119.88 and 120 fps, and PsF at 23.98 to 30; 4K DCI as well.
+1. Colour: "8, 10, 12-bit RGB 4:4:4 in all modes up to 8Kp30 DCI, and 8, 10-bit YUV 4:2:2 in all
+   modes". Colour spaces Rec. 601, Rec. 709, Rec. 2020.
+1. Cinema formats: 2K DCI and 4K DCI at 23.98, 24, 25, 29.97, 30, 47.95, 48, 50, 59.94, 60, 95.90,
+   96, 100, 119.88 and 120 fps; 2K DCI also PsF at 23.98 to 30.
 1. Also: HDMI 2.1 output (new in the G2); audio 16 channels embedded in SD, HD and 2K, 64 in 4K.
 1. Operating systems: macOS 15 Sequoia or later, Windows 10 and 11, Linux.
 1. Not confirmed by any Blackmagic document: 2K DCI 24p as 12-bit RGB 4:4:4 over 1.5G dual link
@@ -150,7 +150,7 @@ no auxiliary power cable, no HDMI.
 | UltraStudio Express Monitor 3G | USB4 / Thunderbolt 4 (USB-C 40 Gbps)    | 1 x 3G                        | No                    | Yes       | No           | 12-bit RGB up to 1080p30; 10-bit 4:2:2 in all   | 179         |
 | UltraStudio 4K Mini            | Thunderbolt 3                           | 2 x program and 1 x loop, 12G | Not in its tech specs | Yes       | 23.98 to 60  | 12-bit RGB up to 4Kp30 DCI; 10-bit 4:2:2 in all | 1,229       |
 | DeckLink 8K Pro Mini           | PCIe Gen 3 x8, low profile              | 4 x 12G (Micro BNC)           | Yes                   | Yes       | 23.98 to 120 | 12-bit RGB up to 8Kp30 DCI; 10-bit 4:2:2 in all | 789         |
-| DeckLink 8K Pro G2             | PCIe Gen 3 x8, 2 slots, auxiliary power | 4 x 12G                       | Yes                   | Yes       | Yes          | 12-bit RGB in 2K and 4K                         | 855         |
+| DeckLink 8K Pro G2             | PCIe Gen 3 x8, 2 slots, auxiliary power | 4 x 12G                       | Yes                   | Yes       | 23.98 to 120 | 12-bit RGB up to 8Kp30 DCI; 10-bit 4:2:2 in all | 855         |
 | UltraStudio 4K Extreme 3       | Thunderbolt 3 or PCIe Gen 2 x4          | 2 x 12G and 2 x 6G            | Yes                   | Yes       | 23.98 to 60  | 12-bit RGB up to 2160p30; 10-bit 4:2:2 in all   | 3,549       |
 
 1. 2K DCI at 48 fps: only the DeckLink 8K Pro G2, the DeckLink 8K Pro Mini and the UltraStudio
