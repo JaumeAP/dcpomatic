@@ -64,6 +64,141 @@ draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monit
    `v210_row_bytes_test` and `pack_v210_test` in `test/decklink_frame_test.cc`. Their expected
    values come from the SDK's mode table and pixel format layouts and from Rec. ITU-R BT.709.
 
+## Target projector: Christie CP2210
+
+From the CP2210 User Manual 020-100410-08 Rev. 1 (05-2014), appendix A.
+
+1. Xenon, Series 2, 2048 x 1080 panel, processing path 23.97 to 120 Hz.
+1. Lamps (nominal brightness): 1.4 kW CXL-14M 4,750 lm; 1.8 kW CDXL-18SD 10,215 lm; 2.0 kW
+   CDXL-20SD 11,350 lm. Contrast 2000:1 full frame on/off, 450:1 ANSI.
+1. Cinema inputs: 2 x HD-SDI (SMPTE 292M, BNC), A and B, usable together as dual link
+   (SMPTE 372M). DVI-D A and B are for alternative content only and cannot be used as a dual-link
+   pair.
+1. One HD-SDI cable: all formats at 10-bit 4:2:2 Y'CbCr or lower (1920 x 1080, 1280 x 720 and
+   SD). DCI 2048 x 1080 at 24 and 48 is listed only at 12-bit 4:4:4 XYZ (SMPTE 428-9).
+1. Dual link (both cables): all the formats in 4:4:4 Y'CbCr or RGB at 10 or 12 bits, 2048 x 1080
+   included; also 4:2:2 Y'CbCr at 10 or 12 bits, 1920 x 1080 at 47.96 or 48.
+1. 3D: 4:2:2 Y'CbCr 10-bit per eye, one cable per eye. The manual's predefined 3D channels
+   ("3D Flat 1998x1080" and "3D Scope 2048x858", section 4.11) use input `292-Dual`, data format
+   `YCrCb 4:2:2 10 bits x2` and colour space `YCxCz Inverse ICT`: each HD-SDI cable then carries
+   one eye's 2K flat or scope picture at 10-bit 4:2:2, which suggests that one cable can carry a
+   2K DCI picture at 10 bits.
+
+### CP2210 input formats (copied from the user manual, appendix A)
+
+#### One HD-SDI cable (Table A.1, Standard Single-link SMPTE 292M/372M Formats)
+
+All formats at 10-bit 4:2:2 Y'CbCr or lower, except the DCI formats (SMPTE 428-9), which are
+supported at 12-bit 4:4:4 XYZ.
+
+| Source standard | Resolution  | Vertical frequency (Hz) | Scan             | Display frame rate (Hz) |
+| --------------- | ----------- | ----------------------- | ---------------- | ----------------------- |
+| SMPTE 296M      | 1280 x 720  | 23.98 / 24              | Progressive      | 23.98 / 24              |
+| SMPTE 296M      | 1280 x 720  | 25                      | Progressive      | 25                      |
+| SMPTE 296M      | 1280 x 720  | 29.97 / 30              | Progressive      | 29.97 / 30              |
+| SMPTE 296M      | 1280 x 720  | 48                      | Progressive      | 48                      |
+| SMPTE 296M      | 1280 x 720  | 50                      | Progressive      | 50                      |
+| SMPTE 296M      | 1280 x 720  | 59.94 / 60              | Progressive      | 59.94 / 60              |
+| SMPTE 296M      | 1280 x 720  | 100                     | Progressive      | 100                     |
+| SMPTE 296M      | 1280 x 720  | 120                     | Progressive      | 120                     |
+| SMPTE 274M      | 1920 x 1080 | 23.98 / 24              | Progressive      | 23.98 / 24              |
+| SMPTE 274M      | 1920 x 1080 | 25                      | Progressive      | 25                      |
+| SMPTE 274M      | 1920 x 1080 | 29.97 / 30              | Progressive      | 29.97 / 30              |
+| SMPTE 274M      | 1920 x 1080 | 48                      | Progressive      | 48                      |
+| SMPTE 295M      | 1920 x 1080 | 50                      | Progressive      | 50                      |
+| SMPTE 274M      | 1920 x 1080 | 59.94 / 60              | Progressive      | 59.94 / 60              |
+| SMPTE 274M      | 1920 x 1080 | 23.98 / 24              | Interlaced       | 11.99 / 12              |
+| SMPTE 274M      | 1920 x 1080 | 25                      | Interlaced       | 12.5                    |
+| SMPTE 274M      | 1920 x 1080 | 29.97 / 30              | Interlaced       | 14.985 / 15             |
+| SMPTE 274M      | 1920 x 1080 | 48                      | Interlaced       | 24                      |
+| SMPTE 295M      | 1920 x 1080 | 50                      | Interlaced       | 25                      |
+| SMPTE 274M      | 1920 x 1080 | 59.94 / 60              | Interlaced       | 29.97 / 30              |
+| SMPTE 274M      | 1920 x 1080 | 100                     | Interlaced       | 50                      |
+| SMPTE 274M      | 1920 x 1080 | 120                     | Interlaced       | 60                      |
+| SMPTE RP 211    | 1920 x 1080 | 23.98 / 24              | Progressive (sF) | 23.98 / 24              |
+| SMPTE RP 211    | 1920 x 1080 | 25                      | Progressive (sF) | 25                      |
+| SMPTE RP 211    | 1920 x 1080 | 29.97 / 30              | Progressive (sF) | 29.97 / 30              |
+|                 | 640 x 480   | 23.98 / 24              | Progressive      | 23.98 / 24              |
+|                 | 640 x 480   | 25                      | Progressive      | 25                      |
+|                 | 640 x 480   | 29.97 / 30              | Progressive      | 29.97 / 30              |
+|                 | 640 x 480   | 48                      | Progressive      | 48                      |
+|                 | 640 x 480   | 50                      | Progressive      | 50                      |
+|                 | 640 x 480   | 59.94 / 60              | Progressive      | 59.94 / 60              |
+|                 | 640 x 480   | 100                     | Progressive      | 100                     |
+|                 | 640 x 480   | 120                     | Progressive      | 120                     |
+|                 | 720 x 525   | 23.98 / 24              | Interlaced       | 11.99 / 12              |
+|                 | 720 x 525   | 25                      | Interlaced       | 12.5                    |
+|                 | 720 x 525   | 29.97 / 30              | Interlaced       | 14.985 / 15             |
+|                 | 720 x 525   | 48                      | Interlaced       | 24                      |
+|                 | 720 x 525   | 50                      | Interlaced       | 25                      |
+|                 | 720 x 525   | 59.94 / 60              | Interlaced       | 29.97 / 30              |
+|                 | 720 x 525   | 100                     | Interlaced       | 50                      |
+|                 | 720 x 525   | 120                     | Interlaced       | 60                      |
+| DCI             | 2048 x 1080 | 24                      | Progressive      | 24                      |
+| DCI             | 2048 x 1080 | 48                      | Progressive      | 48                      |
+
+#### Two HD-SDI cables, dual link (notes to Table A.1)
+
+The manual has no table of its own for dual link; its notes say:
+
+| Formats                                    | Sampling            | Bits per component |
+| ------------------------------------------ | ------------------- | ------------------ |
+| All formats of Table A.1                   | 4:4:4 Y'CbCr or RGB | 10 or 12           |
+| 1920 x 1080 progressive at 47.96 or 48 fps | 4:2:2 Y'CbCr        | 10 or 12           |
+| 3D (one eye per cable)                     | 4:2:2 Y'CbCr        | 10                 |
+
+#### DVI-D, for alternative content (Tables A.2 and A.3)
+
+The CP2210 has no HDMI input; its two DVI-D inputs take the same picture signal. All formats are
+4:4:4 RGB.
+
+One DVI-D link (Table A.2):
+
+| Resolution  | Bits per component | Vertical rate (Hz) |
+| ----------- | ------------------ | ------------------ |
+| 640 x 480   | 8                  | 59.94 / 60         |
+| 1280 x 720  | 8                  | 59.94 / 60         |
+| 1920 x 1080 | 8                  | 59.94 / 60         |
+| 720 x 480   | 8                  | 59.94 / 60         |
+| 1280 x 720  | 8                  | 50                 |
+| 1920 x 1080 | 8                  | 50                 |
+| 1440 x 480  | 8                  | 59.94 / 60         |
+| 1920 x 1080 | 8                  | 59.94 / 60         |
+| 1440 x 576  | 8                  | 50                 |
+| 1920 x 1080 | 8                  | 23.98 / 24         |
+| 1920 x 1080 | 8                  | 25                 |
+| 1920 x 1080 | 8                  | 29.97 / 30         |
+| 720 x 480   | 8                  | 119.88 / 120       |
+
+Two DVI-D links, twin link (Table A.3). Section 4 of the same manual says using the two DVI ports
+as a dual-link or twin-link pair is not supported: the two statements contradict each other.
+
+| Resolution  | Bits per component | Vertical rate (Hz) |
+| ----------- | ------------------ | ------------------ |
+| 640 x 480   | 10                 | 59.94 / 60         |
+| 1280 x 720  | 10                 | 59.94 / 60         |
+| 1920 x 1080 | 10                 | 59.94 / 60         |
+| 1280 x 720  | 10                 | 50                 |
+| 1920 x 1080 | 10                 | 50                 |
+| 1920 x 1080 | 10                 | 59.94 / 60         |
+| 1440 x 576  | 10                 | 50                 |
+| 1920 x 1080 | 10                 | 50                 |
+| 1920 x 1080 | 10                 | 23.98 / 24         |
+| 1920 x 1080 | 10                 | 29.97 / 30         |
+| 720 x 480   | 10                 | 119.88 / 120       |
+
+The repeated rows are as the manual prints them.
+
+With the Mini Monitor 4K (one SDI output, no dual link) into HD-SDI A:
+
+1. The player sends 2K DCI (2048 x 1080 at 24) as 10-bit 4:2:2 Y'CbCr. Table A.1 does not list
+   that format for one cable in 2D, but the 3D channels carry 2K pictures at 10-bit 4:2:2 on each
+   cable: only a test on the projector can tell whether a 2D channel accepts it.
+1. 1920 x 1080 at 24, 10-bit 4:2:2 Y'CbCr, is listed and would work; the player would then have to
+   scale a 1998-wide frame to 1920 (not implemented).
+1. Native 2K DCI at 12-bit 4:4:4 needs a card with dual-link HD-SDI output (SMPTE 372M), which the
+   Mini Monitor 4K is not.
+
 ## Not yet tested
 
 1. Nothing has run with a real device: no card was available when this was written.
@@ -73,6 +208,7 @@ draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monit
 1. The size of the picture lag, and whether it is steady enough for a fixed audio delay. If not,
    frames should be scheduled on the card's clock (`ScheduleVideoFrame`) instead.
 1. The channel order of "Blackmagic Audio" on SDI and HDMI with a 7.1 DCP.
+1. Whether the CP2210 accepts 2K DCI as 10-bit 4:2:2 Y'CbCr on one HD-SDI input.
 
 ## Sources
 
@@ -85,6 +221,10 @@ draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monit
    https://shop.solotech.com/products/blackmagic-design-decklink-mini-monitor-4k-pci-card
 1. Blackmagic, DeckLink 8K Pro Mini:
    https://www.blackmagicdesign.com/uk/store/record-capture-playback/decklink/W-DLK-44
+1. Christie CP2210 User Manual 020-100410-08:
+   https://www.projectorcentral.com/pdf/projector_manual_7847.pdf
+1. Christie CP2210 Service Manual 020-100556-04:
+   https://www.filmtechniek.nl/wp-content/uploads/2013/12/020-100556-04_CP2210_Service_Manual.pdf
 1. Blackmagic developer downloads (SDK 16.6):
    https://www.blackmagicdesign.com/developer/products/capture-and-playback/sdk-and-software
 1. DeckLink SDK pixel formats: https://sdk-doc.blackmagicdesign.com/decklink-sdk/DeckLinkAPI/enums/bmdpixelformat.html
