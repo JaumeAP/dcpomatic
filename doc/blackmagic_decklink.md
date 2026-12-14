@@ -285,6 +285,31 @@ Formats both ends share on one cable, best first:
 1. Twelve bits and 4:4:4 need the projector's dual link, which needs two SDI outputs.
 1. 2K DCI at 48 fps is in the CP2210's table but not among the Mini Monitor 4K's 2K DCI rates.
 
+## 4K equivalent of the CP2210: Christie CP4415-RGB
+
+Christie's compact 4K DCI projector (CineLife+ Series), for small auditoriums, boutique cinemas,
+post-production and screening rooms. No current 4K xenon model was found (no CP4220 data).
+
+1. Screens up to 52 ft (16 m) wide on its product page; a 2021 data sheet says up to 56 ft and
+   12,000 lumens at DCI white, perhaps an earlier version. Christie's CineLife+ overview names the
+   CP4420-RGB (up to 63 ft) as its smallest 4K model, which does not match.
+1. Imaging: 1.38" Enhanced 4K 3-chip DMD DLP Cinema, 4096 x 2160; RGB pure laser, up to
+   15,000 lumens, over 50,000 hours, up to 6000:1 contrast (full field on/off), over 95% of
+   Rec. 2020.
+1. Inputs on the projector's own video input panel (shared with the CP4420-RGB and CP4430-RGB):
+   1. 4 x 12G-SDI, 75 ohm Micro-BNC, multi-rate: SMPTE ST 259 (270 Mb/s), ST 292-1 (1.5 Gb/s),
+      ST 424 (3 Gb/s), ST 2081-1 (6 Gb/s) and 12G.
+   1. Single link: 12G, 6G, 3G and HD/SD-SDI. 4K single-link formats include 3840 x 2160 and
+      4096 x 2160 at 24, 25 and 30 fps, Y'CbCr or RGB 4:4:4, 8 or 10 bits per component.
+   1. Dual link: 6G, 3G and HD-SDI. Both the UltraStudio 4K Extreme 3 and the DeckLink 8K Pro G2
+      have dual-link outputs.
+   1. Quad link: 2SI at 6G or 3G; square division at 6G, 3G or 1.5G.
+   1. Also 2 x HDMI 2.0 and 2 x DisplayPort 1.2; 4K at 120 fps.
+1. Power 1295 W at maximum DCI brightness; input A 200-240 VAC 10 A, UPS input B 100-240 VAC;
+   liquid cooling. 944 x 711 x 525 mm without lens, up to 108 kg installed.
+1. Not checked: whether its dual-link SDI takes 12 bits per component, and the full dual-link
+   format table (the installation guides have it).
+
 ## Not yet tested
 
 1. Nothing has run with a real device: no card was available when this was written.
@@ -318,6 +343,12 @@ Formats both ends share on one cable, best first:
 1. G&G Video, DeckLink 8K Pro G2 (price, power, slots): https://www.ggvideo.com/bm_decklink8kpro.php
 1. Blackmagic Desktop Video manual:
    https://documents.blackmagicdesign.com/UserManuals/DesktopVideoManual.pdf
+1. Christie CP4415-RGB: https://www.christiedigital.com/products/cinema/projection/cinelife-plus-series/cp4415-rgb/
+1. Christie CP4415-RGB data sheet:
+   https://www.christiedigital.com/globalassets/resources/public/christie-cp4415-rgb-data-sheet.pdf
+1. Christie installation guide 020-103766-02 (CP4415-RGB, CP4420-RGB, CP4430-RGB):
+   https://www.christiedigital.com/globalassets/resources/public/020-103766-02-christie-lit-guid-set-cp4415-20-30-rgb.pdf
+1. Christie CineLife+ Series: https://www.christiedigital.com/products/cinema/projection/cinelife-plus-series/
 1. Christie CP2210 User Manual 020-100410-08:
    https://www.projectorcentral.com/pdf/projector_manual_7847.pdf
 1. Christie CP2210 Service Manual 020-100556-04:
