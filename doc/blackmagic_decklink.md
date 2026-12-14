@@ -17,8 +17,8 @@ Model `BDLKMINIMON4K`, about USD 229.
 1. Bus: PCIe Gen 2, 4 lanes; fits x4, x8 and x16 slots. Power 10 W.
 1. Outputs: 1 x 6G-SDI (BNC) and 1 x HDMI 2.0a.
 1. Cinema formats:
-   1. 2K DCI 23.98p, 24p and 25p (and PsF): SDI only.
-   1. 4K DCI 23.98p, 24p and 25p over SDI. Over HDMI, Blackmagic's spec sheet and some resellers
+   1. 2K DCI 24p and 25p (and PsF): SDI only.
+   1. 4K DCI 24p and 25p over SDI. Over HDMI, Blackmagic's spec sheet and some resellers
       list it, but one reseller marks 4K DCI as SDI only: unconfirmed.
    1. Ultra HD up to 2160p30; HD and SD.
 1. SDI video: 10-bit 4:2:2 Y'CbCr. HDMI: 8, 10 and 12-bit, 4:4:4, 4:2:2 and 4:2:0; HDR metadata
@@ -42,8 +42,7 @@ UltraStudio Monitor 3G (Thunderbolt 3, `BDLKULSDMBREC3G`), which had the same SD
    same cable. Playback only.
 1. Outputs: 1 x SDI, 10-bit, at 270 Mb, 1.5G or 3G; 1 x HDMI 2.0.
 1. SDI compliance: SMPTE 259M, 274M, 296M, 424M, 425M level A and B, ST 2108-1.
-1. 2K DCI over SDI: 23.98, 24, 25, 29.97, 30, 50, 59.94 and 60 fps, and PsF at 23.98 to 30
-   (no 48 fps). HD 720p and 1080 up to 60 fps; SD.
+1. 2K DCI over SDI: 24, 25, 29.97, 30, 50, 59.94 and 60 fps, and PsF at 24 to 30 (no 48 fps). HD 720p and 1080 up to 60 fps; SD.
 1. Colour: "8, 10, 12-bit RGB 4:4:4 up to 1080p30, and 8, 10-bit YUV 4:2:2 in all standards";
    Rec. 601, Rec. 709, Rec. 2020.
 1. Audio: 16 channels embedded in SD and HD SDI, 8 in HDMI.
@@ -61,8 +60,7 @@ USD 1,229 on Blackmagic's store. Like the UltraStudio Express Monitor 3G for one
 1. SDI compliance: SMPTE 259M, 274M, 296M, 424M, 425M level A and B, 2036-1, 2048-1, 2081-10,
    2082-10, ST 2108-1. Its tech specs mention neither dual link nor SMPTE 372M: treat it as a
    one-cable device.
-1. 2K DCI: 23.98, 24, 25, 29.97, 30, 50, 59.94 and 60 fps, and PsF (no 48 fps). 4K DCI: 23.98 to
-   60 fps.
+1. 2K DCI: 24, 25, 29.97, 30, 50, 59.94 and 60 fps, and PsF (no 48 fps). 4K DCI: 24 to 60 fps.
 1. Colour: "8, 10, 12-bit RGB 4:4:4 in 2D modes up to 4Kp30 DCI and 8, 10-bit YUV 4:2:2 in all 2D
    modes".
 1. Operating systems: macOS 15 Sequoia or later, Windows 10 and 11, Linux.
@@ -82,8 +80,7 @@ and cannot feed the player's dual-link option; this is the Thunderbolt device wi
    SDI rates 270 Mb, 1.5G, 3G, 6G, 12G: it includes the 1.5G HD-SDI that the CP2210 takes.
 1. SDI compliance includes SMPTE 292M and SMPTE 372M (HD dual link).
 1. Colour: "8, 10, 12-bit RGB 4:4:4 up to 2160p30 and 8, 10-bit YUV 4:2:2 in all standards".
-1. Cinema formats: 2K DCI and 4K DCI at 23.98, 24, 25, 29.97, 30, 47.95, 48, 50, 59.94 and
-   60 fps.
+1. Cinema formats: 2K DCI and 4K DCI at 24, 25, 29.97, 30, 47.95, 48, 50, 59.94 and 60 fps.
 1. Also: HDMI 2.0 output, 16 channels of embedded SDI audio.
 1. Operating systems: macOS 15 Sequoia or later, Windows 10 and 11, Linux.
 1. Not confirmed by any Blackmagic document: 2K DCI 24p as 12-bit RGB 4:4:4 over 1.5G dual link
@@ -108,8 +105,8 @@ the PCIe counterpart of the UltraStudio 4K Extreme 3 for the player's dual-link 
    of SDI rates, so 1.5G is not stated in so many words.
 1. Colour: "8, 10, 12-bit RGB 4:4:4 in all modes up to 8Kp30 DCI, and 8, 10-bit YUV 4:2:2 in all
    modes". Colour spaces Rec. 601, Rec. 709, Rec. 2020.
-1. Cinema formats: 2K DCI and 4K DCI at 23.98, 24, 25, 29.97, 30, 47.95, 48, 50, 59.94, 60, 95.90,
-   96, 100, 119.88 and 120 fps; 2K DCI also PsF at 23.98 to 30.
+1. Cinema formats: 2K DCI and 4K DCI at 24, 25, 29.97, 30, 47.95, 48, 50, 59.94, 60, 95.90, 96,
+   100, 119.88 and 120 fps; 2K DCI also PsF at 24 to 30.
 1. Also: HDMI 2.1 output (new in the G2); audio 16 channels embedded in SD, HD and 2K, 64 in 4K.
 1. Operating systems: macOS 15 Sequoia or later, Windows 10 and 11, Linux.
 1. Not confirmed by any Blackmagic document: 2K DCI 24p as 12-bit RGB 4:4:4 over 1.5G dual link
@@ -134,8 +131,8 @@ no auxiliary power cable, no HDMI.
    many words.
 1. Colour: "8, 10, 12-bit RGB 4:4:4 in all modes up to 8Kp30 DCI, and 8, 10-bit YUV 4:2:2 in all
    modes"; Rec. 601, Rec. 709, Rec. 2020.
-1. Cinema formats: 2K DCI and 4K DCI at 23.98, 24, 25, 29.97, 30, 47.95, 48, 50, 59.94, 60, 95.90,
-   96, 100, 119.88 and 120 fps; 2K DCI also PsF at 23.98 to 30.
+1. Cinema formats: 2K DCI and 4K DCI at 24, 25, 29.97, 30, 47.95, 48, 50, 59.94, 60, 95.90, 96,
+   100, 119.88 and 120 fps; 2K DCI also PsF at 24 to 30.
 1. Audio: 16, 32 or 64 channels embedded in SDI, depending on resolution, frame rate and link
    configuration.
 1. Operating systems: macOS 15 Sequoia or later, Windows 10 and 11, Linux.
