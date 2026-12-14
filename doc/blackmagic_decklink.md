@@ -64,6 +64,31 @@ draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monit
    `v210_row_bytes_test` and `pack_v210_test` in `test/decklink_frame_test.cc`. Their expected
    values come from the SDK's mode table and pixel format layouts and from Rec. ITU-R BT.709.
 
+## Target projector: Christie CP2210
+
+From the CP2210 User Manual 020-100410-08 Rev. 1 (05-2014), appendix A.
+
+1. Xenon, Series 2, 2048 x 1080 panel, processing path 23.97 to 120 Hz.
+1. Lamps (nominal brightness): 1.4 kW CXL-14M 4,750 lm; 1.8 kW CDXL-18SD 10,215 lm; 2.0 kW
+   CDXL-20SD 11,350 lm. Contrast 2000:1 full frame on/off, 450:1 ANSI.
+1. Cinema inputs: 2 x HD-SDI (SMPTE 292M, BNC), A and B, usable together as dual link
+   (SMPTE 372M). DVI-D A and B are for alternative content only and cannot be used as a dual-link
+   pair.
+1. One HD-SDI cable: all formats at 10-bit 4:2:2 Y'CbCr or lower (1920 x 1080, 1280 x 720 and
+   SD). DCI 2048 x 1080 at 24 and 48 is listed only at 12-bit 4:4:4 XYZ (SMPTE 428-9).
+1. Dual link (both cables): all the formats in 4:4:4 Y'CbCr or RGB at 10 or 12 bits, 2048 x 1080
+   included; also 4:2:2 Y'CbCr at 10 or 12 bits, 1920 x 1080 at 47.96 or 48.
+1. 3D: 4:2:2 Y'CbCr 10-bit per eye, one cable per eye.
+
+With the Mini Monitor 4K (one SDI output, no dual link) into HD-SDI A:
+
+1. The player sends 2K DCI (2048 x 1080 at 24) as 10-bit 4:2:2 Y'CbCr. The manual does not list
+   that format for one cable: only a test on the projector can tell whether it is accepted.
+1. 1920 x 1080 at 24, 10-bit 4:2:2 Y'CbCr, is listed and would work; the player would then have to
+   scale a 1998-wide frame to 1920 (not implemented).
+1. Native 2K DCI at 12-bit 4:4:4 needs a card with dual-link HD-SDI output (SMPTE 372M), which the
+   Mini Monitor 4K is not.
+
 ## Not yet tested
 
 1. Nothing has run with a real device: no card was available when this was written.
@@ -73,6 +98,7 @@ draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monit
 1. The size of the picture lag, and whether it is steady enough for a fixed audio delay. If not,
    frames should be scheduled on the card's clock (`ScheduleVideoFrame`) instead.
 1. The channel order of "Blackmagic Audio" on SDI and HDMI with a 7.1 DCP.
+1. Whether the CP2210 accepts 2K DCI as 10-bit 4:2:2 Y'CbCr on one HD-SDI input.
 
 ## Sources
 
@@ -85,6 +111,10 @@ draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monit
    https://shop.solotech.com/products/blackmagic-design-decklink-mini-monitor-4k-pci-card
 1. Blackmagic, DeckLink 8K Pro Mini:
    https://www.blackmagicdesign.com/uk/store/record-capture-playback/decklink/W-DLK-44
+1. Christie CP2210 User Manual 020-100410-08:
+   https://www.projectorcentral.com/pdf/projector_manual_7847.pdf
+1. Christie CP2210 Service Manual 020-100556-04:
+   https://www.filmtechniek.nl/wp-content/uploads/2013/12/020-100556-04_CP2210_Service_Manual.pdf
 1. Blackmagic developer downloads (SDK 16.6):
    https://www.blackmagicdesign.com/developer/products/capture-and-playback/sdk-and-software
 1. DeckLink SDK pixel formats: https://sdk-doc.blackmagicdesign.com/decklink-sdk/DeckLinkAPI/enums/bmdpixelformat.html
