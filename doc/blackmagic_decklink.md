@@ -34,6 +34,23 @@ and no HDMI, does capture and playback, and outputs 4K DCI up to 60p. Audio is 1
 and below, 64 in 4K. It needs a PCIe Gen 3 x8 or x16 slot (not x4),
 draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monitor 4K is enough.
 
+## Thunderbolt device for one SDI cable: UltraStudio Monitor 3G
+
+Model `BDLKULSDMBREC3G`. The Thunderbolt counterpart of the Mini Monitor 4K for one SDI cable,
+for a Mac without PCIe slots. Price not checked.
+
+1. Computer interface: Thunderbolt 3. Playback only.
+1. Outputs: 1 x SDI, 10-bit, at 270 Mb, 1.5G or 3G; 1 x HDMI 2.0.
+1. SDI compliance: SMPTE 259M, 274M, 296M, 424M, 425M A and B, ST 2108-1.
+1. 2K DCI over SDI: 23.98, 24, 25, 29.97, 30, 50, 59.94 and 60 fps, and PsF at 23.98 to 30
+   (no 48 fps). HD 720p and 1080 up to 60 fps; SD.
+1. Colour: "8, 10, 12-bit RGB 4:4:4 up to 1080p30, and 8, 10-bit YUV 4:2:2 in all standards";
+   Rec. 601, Rec. 709, Rec. 2020, HDR metadata (HLG, PQ).
+1. Audio: 16 channels embedded in SD and HD SDI.
+1. Into the CP2210's HD-SDI A: 2K DCI at 24 fps as 10-bit 4:2:2 Y'CbCr, as with the Mini Monitor
+   4K. No dual link.
+1. Not to be confused with the newer UltraStudio Express Monitor 3G (USB4 / Thunderbolt 4).
+
 ## Thunderbolt device for dual link: UltraStudio 4K Extreme 3
 
 Model `BDLKULSR4KEXTR3`, USD 3,549 on Blackmagic's store. The Mini Monitor 4K has one SDI output
@@ -400,6 +417,9 @@ What this means for the player:
    https://shop.solotech.com/products/blackmagic-design-decklink-mini-monitor-4k-pci-card
 1. Blackmagic, DeckLink 8K Pro Mini:
    https://www.blackmagicdesign.com/uk/store/record-capture-playback/decklink/W-DLK-44
+1. Blackmagic, UltraStudio Monitor 3G tech specs (PDF):
+   https://amiaconference.net/wp-content/uploads/2020/11/Blackmagic-UltraStudio-Monitor-3G.pdf
+1. CVP, UltraStudio Monitor 3G: https://cvp.com/product/blackmagic-bmd-bdlkulsdmbrec3g-ultrastudio-monitor
 1. Blackmagic, UltraStudio 4K Extreme 3 tech specs:
    https://www.blackmagicdesign.com/products/ultrastudio/techspecs/W-DLUS-09
 1. Markertek, UltraStudio 4K Extreme 3 data sheet:
