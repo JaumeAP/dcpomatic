@@ -169,6 +169,42 @@ BOOST_AUTO_TEST_CASE(main_sound_configuration_test_71_mapped_but_51_dcp)
 }
 
 
+static std::string
+main_sound_configuration_of(std::string name, bool atmos)
+{
+	auto picture = content_factory("test/data/flat_red.png")[0];
+	auto L = content_factory("test/data/L.wav")[0];
+	std::vector<shared_ptr<Content>> content = { picture, L };
+	if (atmos) {
+		content.push_back(content_factory("test/data/atmos_0.mxf")[0]);
+	}
+	auto film = new_test_film(name, content);
+	film->set_audio_channels(14);
+
+	auto map = L->audio->mapping();
+	map.make_zero();
+	map.set(0, dcp::Channel::LEFT, 1.0f);
+	L->audio->set_mapping(map);
+
+	make_and_verify_dcp(film, { dcp::VerificationNote::Code::MISSING_CPL_METADATA });
+
+	dcp::DCP dcp(film->dir(film->dcp_name()));
+	dcp.read();
+	BOOST_REQUIRE_EQUAL(dcp.cpls().size(), 1U);
+	auto msc = dcp.cpls()[0]->main_sound_configuration();
+	BOOST_REQUIRE(msc);
+	return msc->as_string();
+}
+
+
+/* The FSK sync signal that libdcp writes on channel 14 with Atmos must be labelled (SMPTE ST 429-19) */
+BOOST_AUTO_TEST_CASE(main_sound_configuration_fsk_sync_with_atmos)
+{
+	BOOST_CHECK_EQUAL(main_sound_configuration_of("main_sound_configuration_fsk_sync_with_atmos", true), "51/L,-,-,-,-,-,-,-,-,-,-,-,-,FSKSync");
+	BOOST_CHECK_EQUAL(main_sound_configuration_of("main_sound_configuration_fsk_sync_without_atmos", false), "51/L,-,-,-,-,-,-,-,-,-,-,-,-,-");
+}
+
+
 BOOST_AUTO_TEST_CASE(sound_asset_language_test)
 {
 	auto sound = content_factory("test/data/L.wav")[0];
