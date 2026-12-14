@@ -208,6 +208,24 @@ With the Mini Monitor 4K (one SDI output, no dual link) into HD-SDI A:
 1. Native 2K DCI at 12-bit 4:4:4 needs a card with dual-link HD-SDI output (SMPTE 372M), which the
    Mini Monitor 4K is not.
 
+### Best combination on one SDI cable: Mini Monitor 4K into CP2210 HD-SDI A
+
+Formats both ends share on one cable, best first:
+
+| Picture            | Rate (fps)                 | Sampling and depth   | Mini Monitor 4K SDI       | CP2210 one HD-SDI cable                                            |
+| ------------------ | -------------------------- | -------------------- | ------------------------- | ------------------------------------------------------------------ |
+| 2K DCI 2048 x 1080 | 24, 23.98, 25              | 4:2:2 Y'CbCr, 10-bit | listed (2K DCI, SDI only) | not in Table A.1 for 2D; carried per cable in 3D; reported to work |
+| HD 1920 x 1080     | 23.98 / 24, 25, 29.97 / 30 | 4:2:2 Y'CbCr, 10-bit | listed                    | listed                                                             |
+| HD 1920 x 1080 PsF | 23.98 / 24, 25, 29.97 / 30 | 4:2:2 Y'CbCr, 10-bit | listed                    | listed (SMPTE RP 211)                                              |
+
+1. The maximum is 2K DCI, 2048 x 1080 at 24 fps, 10-bit 4:2:2 Y'CbCr: what the player sends for a
+   2K DCP. If the projector refuses it, the next is 1920 x 1080 at 24 fps, 10-bit 4:2:2, which
+   the player does not offer at present.
+1. Nothing at 2160 lines fits: the CP2210's panel is 2048 x 1080 and its inputs are HD-SDI
+   (1.485 Gbit/s), while 4K DCI (4096 x 2160) needs 6G-SDI.
+1. Twelve bits and 4:4:4 need the projector's dual link, which needs two SDI outputs.
+1. 2K DCI at 48 fps is in the CP2210's table but not among the Mini Monitor 4K's 2K DCI rates.
+
 ## Not yet tested
 
 1. Nothing has run with a real device: no card was available when this was written.
