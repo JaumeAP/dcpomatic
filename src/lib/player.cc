@@ -964,7 +964,7 @@ Player::pass()
 
 /** @return Open subtitles for the frame at the given time, converted to images */
 optional<PositionImage>
-Player::open_texts_for_frame(DCPTime time) const
+Player::open_texts_for_frame(DCPTime time)
 {
 	auto film = _film.lock();
 	if (!film) {
@@ -1033,7 +1033,7 @@ Player::emit_video_until(DCPTime time)
 			_next_video_time = time + one_video_frame();
 		}
 
-		if (_delay.size() < 3) {
+		if (_delay.size() < 12) {
 			return;
 		}
 

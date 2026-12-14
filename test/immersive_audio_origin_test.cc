@@ -430,7 +430,7 @@ BOOST_AUTO_TEST_CASE(immersive_audio_origin_content_test)
 		BOOST_REQUIRE(content->atmos);
 		BOOST_CHECK(content->atmos->origin() == c.origin);
 		BOOST_CHECK_MESSAGE(content->summary().find(c.summary) != string::npos, content->summary());
-		BOOST_CHECK_MESSAGE(film->isdcf_name(false, false).find(c.isdcf) != string::npos, film->isdcf_name(false, false));
+		BOOST_CHECK_MESSAGE(film->isdcf_name(false).find(c.isdcf) != string::npos, film->isdcf_name(false));
 
 		film->write_metadata();
 		auto reloaded = std::make_shared<Film>(film->directory().get());
@@ -438,7 +438,7 @@ BOOST_AUTO_TEST_CASE(immersive_audio_origin_content_test)
 		BOOST_REQUIRE_EQUAL(reloaded->content().size(), 1U);
 		BOOST_REQUIRE(reloaded->content()[0]->atmos);
 		BOOST_CHECK(reloaded->content()[0]->atmos->origin() == c.origin);
-		BOOST_CHECK_MESSAGE(reloaded->isdcf_name(false, false).find(c.isdcf) != string::npos, reloaded->isdcf_name(false, false));
+		BOOST_CHECK_MESSAGE(reloaded->isdcf_name(false).find(c.isdcf) != string::npos, reloaded->isdcf_name(false));
 	}
 }
 
@@ -453,7 +453,7 @@ BOOST_AUTO_TEST_CASE(immersive_audio_origin_film_test)
 	picture->video->set_length(48);
 	dolby->set_position(film, dcpomatic::DCPTime());
 	iab->set_position(film, dcpomatic::DCPTime::from_seconds(1));
-	BOOST_CHECK_MESSAGE(film->isdcf_name(false, false).find("-IAB_") != string::npos, film->isdcf_name(false, false));
+	BOOST_CHECK_MESSAGE(film->isdcf_name(false).find("-IAB_") != string::npos, film->isdcf_name(false));
 
 	/* A DCP that DCP-o-matic makes from Dolby's frames is written by libdcp, so it is not Dolby's any more */
 	auto only_dolby = new_test_film("immersive_audio_origin_film_dcp", { content_factory("test/data/flat_red.png")[0], content_factory(write_atmos("immersive_audio_origin_film_dcp_source", "Dolby Laboratories", dolby_frame))[0] });
@@ -512,7 +512,7 @@ BOOST_AUTO_TEST_CASE(immersive_audio_origin_silent_object_dcp_test)
 	auto from_dcp = new_test_film("immersive_audio_origin_silent_object_dcp_reread", { dcp });
 	BOOST_REQUIRE(dcp->atmos);
 	BOOST_CHECK(dcp->atmos->origin() == ImmersiveAudioOrigin::DOLBY);
-	BOOST_CHECK_MESSAGE(from_dcp->isdcf_name(false, false).find("-ATMOS_") != string::npos, from_dcp->isdcf_name(false, false));
+	BOOST_CHECK_MESSAGE(from_dcp->isdcf_name(false).find("-ATMOS_") != string::npos, from_dcp->isdcf_name(false));
 }
 
 
@@ -636,5 +636,5 @@ BOOST_AUTO_TEST_CASE(immersive_audio_origin_dlc_dcp_test)
 	auto from_dcp = new_test_film("immersive_audio_origin_dlc_dcp_reread", { dcp });
 	BOOST_REQUIRE(dcp->atmos);
 	BOOST_CHECK(dcp->atmos->origin() == ImmersiveAudioOrigin::DOLBY);
-	BOOST_CHECK_MESSAGE(from_dcp->isdcf_name(false, false).find("-ATMOS_") != string::npos, from_dcp->isdcf_name(false, false));
+	BOOST_CHECK_MESSAGE(from_dcp->isdcf_name(false).find("-ATMOS_") != string::npos, from_dcp->isdcf_name(false));
 }
