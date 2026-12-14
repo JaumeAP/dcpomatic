@@ -2,8 +2,10 @@
 
 The player can also show its video on the SDI or HDMI output of a Blackmagic DeckLink or
 UltraStudio device (fork PRs #56 and the 10-bit Y'CbCr follow-up). This note records the chosen
-card, how the output works and what is still untested. Gathered on 2026-12-14; check the vendor
-pages again before buying.
+card, how the output works and what is still untested. It covers only three connections: one
+HDMI cable, one SDI cable or two SDI cables (dual link). Other connections (DVI, DisplayPort),
+quad link and formats that need more than these are left out. Gathered on 2026-12-14; check the
+vendor pages again before buying.
 
 ## Chosen card: DeckLink Mini Monitor 4K
 
@@ -27,8 +29,8 @@ Model `BDLKMINIMON4K`, about USD 229.
 1. A Mac without PCIe slots (Mac Studio, Mac mini) needs a Thunderbolt PCIe enclosure.
 
 Alternative: DeckLink 8K Pro Mini (`BDLKHCPRO8K12GMINI`), also low profile. It has 4 x 12G-SDI
-and no HDMI, does capture and playback, and outputs 4K DCI up to 60p and above. Audio is
-64 channels in 4K and 8K, 16 at 2K and below. It needs a PCIe Gen 3 x8 or x16 slot (not x4),
+and no HDMI, does capture and playback, and outputs 4K DCI up to 60p. Audio is 16 channels at 2K
+and below, 64 in 4K. It needs a PCIe Gen 3 x8 or x16 slot (not x4),
 draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monitor 4K is enough.
 
 ## Thunderbolt device for dual link: UltraStudio 4K Extreme 3
@@ -40,7 +42,7 @@ and cannot feed the player's dual-link option; this is the Thunderbolt device wi
    100-240 V).
 1. Computer interface: Thunderbolt 3, or PCIe Gen 2 x4 (Mac and Windows). No PCIe slot is needed
    on the Mac.
-1. SDI outputs: 2 x 12G-SDI and 2 x 6G-SDI, "Supports single/dual/quad link 4:2:2/4:4:4".
+1. SDI outputs: 2 x 12G-SDI and 2 x 6G-SDI; single and dual link, 4:2:2 and 4:4:4.
    SDI rates 270 Mb, 1.5G, 3G, 6G, 12G: it includes the 1.5G HD-SDI that the CP2210 takes.
 1. SDI compliance includes SMPTE 292M and SMPTE 372M (HD dual link).
 1. Colour: "8, 10, 12-bit RGB 4:4:4 up to 2160p30 and 8, 10-bit YUV 4:2:2 in all standards".
@@ -64,16 +66,15 @@ the PCIe counterpart of the UltraStudio 4K Extreme 3 for the player's dual-link 
    computer's power supply; 30 W. A Mac without PCIe slots needs a Thunderbolt enclosure that
    takes double-width cards and gives auxiliary power.
 1. Bus: PCIe Gen 3, 8 lanes; fits x8 and x16 slots (not x4).
-1. SDI: 4 x bi-directional 12G-SDI, "Supports SD/HD/2K/4K/8K, single, dual link and quad link
-   4:2:2/4:4:4. 2D/3D switchable."
+1. SDI: 4 x bi-directional 12G-SDI; SD, HD, 2K and 4K, single and dual link, 4:2:2 and 4:4:4,
+   2D/3D switchable.
 1. SDI compliance includes SMPTE 292M and SMPTE 372M (HD dual link). The tech specs give no list
    of SDI rates, so 1.5G is not stated in so many words.
-1. Colour: "8, 10, 12-bit RGB 4:4:4 in all modes up to 8Kp30 DCI, and 8, 10-bit YUV 4:2:2 in all
-   modes". Colour spaces Rec. 601, Rec. 709, Rec. 2020.
+1. Colour: 8, 10 and 12-bit RGB 4:4:4 and 8 and 10-bit YUV 4:2:2 in all 2K and 4K modes.
+   Colour spaces Rec. 601, Rec. 709, Rec. 2020.
 1. Cinema formats: 2K DCI at 23.98, 24, 25, 29.97, 30, 47.95, 48, 50, 59.94, 60, 95.90, 96, 100,
-   119.88 and 120 fps, and PsF at 23.98 to 30; 4K and 8K DCI as well.
-1. Also: HDMI 2.1 output (new in the G2); audio 16 channels embedded in SD, HD and 2K, 64 in 4K
-   and 8K.
+   119.88 and 120 fps, and PsF at 23.98 to 30; 4K DCI as well.
+1. Also: HDMI 2.1 output (new in the G2); audio 16 channels embedded in SD, HD and 2K, 64 in 4K.
 1. Operating systems: macOS 15 Sequoia or later, Windows 10 and 11, Linux.
 1. Not confirmed by any Blackmagic document: 2K DCI 24p as 12-bit RGB 4:4:4 over 1.5G dual link
    (SMPTE 372M) as one combination; the card might send dual link at 3G instead, which the CP2210
@@ -131,8 +132,7 @@ From the CP2210 User Manual 020-100410-08 Rev. 1 (05-2014), appendix A.
 1. Lamps (nominal brightness): 1.4 kW CXL-14M 4,750 lm; 1.8 kW CDXL-18SD 10,215 lm; 2.0 kW
    CDXL-20SD 11,350 lm. Contrast 2000:1 full frame on/off, 450:1 ANSI.
 1. Cinema inputs: 2 x HD-SDI (SMPTE 292M, BNC), A and B, usable together as dual link
-   (SMPTE 372M). DVI-D A and B are for alternative content only and cannot be used as a dual-link
-   pair.
+   (SMPTE 372M). It has no HDMI input.
 1. One HD-SDI cable: all formats at 10-bit 4:2:2 Y'CbCr or lower (1920 x 1080, 1280 x 720 and
    SD). DCI 2048 x 1080 at 24 and 48 is listed only at 12-bit 4:4:4 XYZ (SMPTE 428-9).
 1. Dual link (both cables): all the formats in 4:4:4 Y'CbCr or RGB at 10 or 12 bits, 2048 x 1080
@@ -206,48 +206,6 @@ The manual has no table of its own for dual link; its notes say:
 | 1920 x 1080 progressive at 47.96 or 48 fps | 4:2:2 Y'CbCr        | 10 or 12           |
 | 3D (one eye per cable)                     | 4:2:2 Y'CbCr        | 10                 |
 
-#### DVI-D, for alternative content (Tables A.2 and A.3)
-
-The CP2210 has no HDMI input; its two DVI-D inputs take the same picture signal. All formats are
-4:4:4 RGB.
-
-One DVI-D link (Table A.2):
-
-| Resolution  | Bits per component | Vertical rate (Hz) |
-| ----------- | ------------------ | ------------------ |
-| 640 x 480   | 8                  | 59.94 / 60         |
-| 1280 x 720  | 8                  | 59.94 / 60         |
-| 1920 x 1080 | 8                  | 59.94 / 60         |
-| 720 x 480   | 8                  | 59.94 / 60         |
-| 1280 x 720  | 8                  | 50                 |
-| 1920 x 1080 | 8                  | 50                 |
-| 1440 x 480  | 8                  | 59.94 / 60         |
-| 1920 x 1080 | 8                  | 59.94 / 60         |
-| 1440 x 576  | 8                  | 50                 |
-| 1920 x 1080 | 8                  | 23.98 / 24         |
-| 1920 x 1080 | 8                  | 25                 |
-| 1920 x 1080 | 8                  | 29.97 / 30         |
-| 720 x 480   | 8                  | 119.88 / 120       |
-
-Two DVI-D links, twin link (Table A.3). Section 4 of the same manual says using the two DVI ports
-as a dual-link or twin-link pair is not supported: the two statements contradict each other.
-
-| Resolution  | Bits per component | Vertical rate (Hz) |
-| ----------- | ------------------ | ------------------ |
-| 640 x 480   | 10                 | 59.94 / 60         |
-| 1280 x 720  | 10                 | 59.94 / 60         |
-| 1920 x 1080 | 10                 | 59.94 / 60         |
-| 1280 x 720  | 10                 | 50                 |
-| 1920 x 1080 | 10                 | 50                 |
-| 1920 x 1080 | 10                 | 59.94 / 60         |
-| 1440 x 576  | 10                 | 50                 |
-| 1920 x 1080 | 10                 | 50                 |
-| 1920 x 1080 | 10                 | 23.98 / 24         |
-| 1920 x 1080 | 10                 | 29.97 / 30         |
-| 720 x 480   | 10                 | 119.88 / 120       |
-
-The repeated rows are as the manual prints them.
-
 With the Mini Monitor 4K (one SDI output, no dual link) into HD-SDI A:
 
 1. The player always sends the DCP's own size, 2K DCI (2048 x 1080 at 24) for a 2K DCP, as 10-bit
@@ -260,7 +218,7 @@ With the Mini Monitor 4K (one SDI output, no dual link) into HD-SDI A:
    cables.
 1. DCP-o-matic always hands the output RGB; the player converts it to 10-bit 4:2:2 Rec. 709
    Y'CbCr itself when the card takes no RGB in the mode, as the Mini Monitor 4K's SDI.
-1. The player sends no 1080p: any conversion for an HDMI or DVI input is left to the card. The
+1. The player sends no 1080p: any conversion for an HDMI input is left to the card. The
    SDK 12.0's output conversions (`BMDVideoOutputConversionMode`) are HD to SD, 720p to and from
    1080 and SD to HD only, with no 2K DCI to 1080p, and the Mini Monitor 4K outputs 2K DCI on SDI
    only: whether its HDMI carries a picture in that mode is untested.
@@ -303,8 +261,9 @@ post-production and screening rooms. No current 4K xenon model was found (no CP4
       4096 x 2160 at 24, 25 and 30 fps, Y'CbCr or RGB 4:4:4, 8 or 10 bits per component.
    1. Dual link: 6G, 3G and HD-SDI. Both the UltraStudio 4K Extreme 3 and the DeckLink 8K Pro G2
       have dual-link outputs.
-   1. Quad link: 2SI at 6G or 3G; square division at 6G, 3G or 1.5G.
-   1. Also 2 x HDMI 2.0 and 2 x DisplayPort 1.2; 4K at 120 fps.
+   1. Also 2 x HDMI 2.0.
+   1. Its 4096 x 2160 panel fits these connections: 4K DCI at 24 fps goes on one 12G-SDI cable or
+      on two cables in dual link.
 1. Power 1295 W at maximum DCI brightness; input A 200-240 VAC 10 A, UPS input B 100-240 VAC;
    liquid cooling. 944 x 711 x 525 mm without lens, up to 108 kg installed.
 1. Not checked: whether its dual-link SDI takes 12 bits per component, and the full dual-link
