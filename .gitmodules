@@ -1,3 +1,7 @@
 [submodule "test/data"]
 	path = test/data
 	url = ../dcpomatic-test-data.git
+[submodule "bmx"]
+	path = bmx
+	url = https://github.com/JaumeAP/bmx-broadcast-delivery.git
+	branch = main
