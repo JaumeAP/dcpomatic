@@ -694,6 +694,13 @@ Writer::finish()
 				msc.set_mapping(i, static_cast<dcp::Channel>(i));
 			}
 		}
+		/* With Atmos content ReelWriter asks libdcp for the sync signal, which it writes as FSK
+		 * on this channel; SMPTE ST 429-19 wants the channel labelled FSKSync.
+		 */
+		auto const sync = static_cast<int>(dcp::Channel::SYNC_SIGNAL);
+		if (film()->contains_atmos_content() && sync < audio_channels) {
+			msc.set_mapping(sync, dcp::Channel::SYNC_SIGNAL);
+		}
 		cpl->set_main_sound_configuration(msc);
 	}
 
