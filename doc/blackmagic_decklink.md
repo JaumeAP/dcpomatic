@@ -55,6 +55,30 @@ and cannot feed the player's dual-link option; this is the Thunderbolt device wi
    checks the combination with the driver (`DoesSupportVideoMode` with the dual-link flag) and
    logs an error if it is refused.
 
+## PCIe card for dual link: DeckLink 8K Pro G2
+
+Model `BDLKHCPRO8K12GG2`, about USD 855 at a reseller. The current version of the DeckLink 8K Pro;
+the PCIe counterpart of the UltraStudio 4K Extreme 3 for the player's dual-link option.
+
+1. Form factor: PCIe card, capture and playback. It takes 2 slots and needs a cable to the
+   computer's power supply; 30 W. A Mac without PCIe slots needs a Thunderbolt enclosure that
+   takes double-width cards and gives auxiliary power.
+1. Bus: PCIe Gen 3, 8 lanes; fits x8 and x16 slots (not x4).
+1. SDI: 4 x bi-directional 12G-SDI, "Supports SD/HD/2K/4K/8K, single, dual link and quad link
+   4:2:2/4:4:4. 2D/3D switchable."
+1. SDI compliance includes SMPTE 292M and SMPTE 372M (HD dual link). The tech specs give no list
+   of SDI rates, so 1.5G is not stated in so many words.
+1. Colour: "8, 10, 12-bit RGB 4:4:4 in all modes up to 8Kp30 DCI, and 8, 10-bit YUV 4:2:2 in all
+   modes". Colour spaces Rec. 601, Rec. 709, Rec. 2020.
+1. Cinema formats: 2K DCI at 23.98, 24, 25, 29.97, 30, 47.95, 48, 50, 59.94, 60, 95.90, 96, 100,
+   119.88 and 120 fps, and PsF at 23.98 to 30; 4K and 8K DCI as well.
+1. Also: HDMI 2.1 output (new in the G2); audio 16 channels embedded in SD, HD and 2K, 64 in 4K
+   and 8K.
+1. Operating systems: macOS 15 Sequoia or later, Windows 10 and 11, Linux.
+1. Not confirmed by any Blackmagic document: 2K DCI 24p as 12-bit RGB 4:4:4 over 1.5G dual link
+   (SMPTE 372M) as one combination; the card might send dual link at 3G instead, which the CP2210
+   does not take. The same driver check as above applies.
+
 ## Software needed on the Mac
 
 1. Blackmagic Desktop Video (driver), from the Blackmagic support site. It installs
@@ -289,6 +313,9 @@ Formats both ends share on one cable, best first:
    https://www.blackmagicdesign.com/products/ultrastudio/techspecs/W-DLUS-09
 1. Markertek, UltraStudio 4K Extreme 3 data sheet:
    https://www.markertek.com/Attachments/Specifications/Blackmagic/BMD-ULSR4KEX3-Data.pdf
+1. Blackmagic, DeckLink 8K Pro G2 tech specs:
+   https://www.blackmagicdesign.com/products/decklink/techspecs/W-DLK-45
+1. G&G Video, DeckLink 8K Pro G2 (price, power, slots): https://www.ggvideo.com/bm_decklink8kpro.php
 1. Blackmagic Desktop Video manual:
    https://documents.blackmagicdesign.com/UserManuals/DesktopVideoManual.pdf
 1. Christie CP2210 User Manual 020-100410-08:
