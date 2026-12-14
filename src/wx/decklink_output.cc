@@ -93,11 +93,26 @@ DeckLinkOutput::devices()
 }
 
 
-DeckLinkOutput::DeckLinkOutput(string const& device)
+DeckLinkOutput::DeckLinkOutput(string const& device, bool dual_link)
+	: _dual_link(dual_link)
 {
 	_output = find_output([&device](string const& name) { return name == device; });
 	if (!_output) {
 		throw runtime_error(fmt::format("Could not find the Blackmagic device {}", device));
+	}
+
+	/* Set the link either way, so that a device left in dual link by an earlier run goes back to one cable */
+	IDeckLinkConfiguration* configuration = nullptr;
+	bool linked = false;
+	if (_output->QueryInterface(IID_IDeckLinkConfiguration, reinterpret_cast<void**>(&configuration)) == S_OK) {
+		linked = configuration->SetInt(
+			bmdDeckLinkConfigSDIOutputLinkConfiguration, dual_link ? bmdLinkConfigurationDualLink : bmdLinkConfigurationSingleLink
+			) == S_OK;
+		configuration->Release();
+	}
+	if (dual_link && !linked) {
+		_output->Release();
+		throw runtime_error(fmt::format("The Blackmagic device {} cannot output dual-link SDI", device));
 	}
 
 	_thread = boost::thread(boost::bind(&DeckLinkOutput::thread, this));
@@ -200,17 +215,23 @@ DeckLinkOutput::set_mode(dcp::Size size, int frame_rate)
 	}
 
 	/* RGB keeps all of the colour; SDI-only devices such as the Mini Monitor 4K may take only Y'CbCr */
-	auto supports = [this, &mode](BMDPixelFormat format) {
+	auto supports = [this, &mode](BMDPixelFormat format, BMDSupportedVideoModeFlags flags) {
 		BMDDisplayMode actual;
 		bool supported = false;
 		return _output->DoesSupportVideoMode(
-			bmdVideoConnectionUnspecified, mode->id, format, bmdNoVideoOutputConversion, bmdSupportedVideoModeDefault, &actual, &supported
+			bmdVideoConnectionUnspecified, mode->id, format, bmdNoVideoOutputConversion, flags, &actual, &supported
 			) == S_OK && supported;
 	};
 
-	if (supports(bmdFormat10BitRGB)) {
+	if (_dual_link) {
+		if (!supports(bmdFormat12BitRGBLE, bmdSupportedVideoModeSDIDualLink)) {
+			LOG_ERROR("The Blackmagic device cannot output 12-bit RGB on dual link at {}x{}, {} frames per second", mode->size.width, mode->size.height, frame_rate);
+			return false;
+		}
+		_pixel_format = bmdFormat12BitRGBLE;
+	} else if (supports(bmdFormat10BitRGB, bmdSupportedVideoModeDefault)) {
 		_pixel_format = bmdFormat10BitRGB;
-	} else if (supports(bmdFormat10BitYUV)) {
+	} else if (supports(bmdFormat10BitYUV, bmdSupportedVideoModeDefault)) {
 		_pixel_format = bmdFormat10BitYUV;
 	} else {
 		LOG_ERROR("The Blackmagic device cannot output 10-bit RGB or Y'CbCr at {}x{}, {} frames per second", mode->size.width, mode->size.height, frame_rate);
@@ -239,8 +260,18 @@ DeckLinkOutput::display(shared_ptr<const PlayerVideo> video, shared_ptr<const Fi
 
 	auto image = full->image(force(AV_PIX_FMT_RGB48LE), VideoRange::FULL, false);
 
-	bool const rgb = _pixel_format == bmdFormat10BitRGB;
-	int const row_bytes = rgb ? r210_row_bytes(_mode_size->width) : v210_row_bytes(_mode_size->width);
+	int row_bytes = 0;
+	switch (_pixel_format) {
+	case bmdFormat12BitRGBLE:
+		row_bytes = r12l_row_bytes(_mode_size->width);
+		break;
+	case bmdFormat10BitRGB:
+		row_bytes = r210_row_bytes(_mode_size->width);
+		break;
+	default:
+		row_bytes = v210_row_bytes(_mode_size->width);
+		break;
+	}
 	IDeckLinkMutableVideoFrame* frame = nullptr;
 	if (_output->CreateVideoFrame(_mode_size->width, _mode_size->height, row_bytes, _pixel_format, bmdFrameFlagDefault, &frame) != S_OK) {
 		throw runtime_error("could not create a frame");
@@ -248,10 +279,17 @@ DeckLinkOutput::display(shared_ptr<const PlayerVideo> video, shared_ptr<const Fi
 
 	void* bytes = nullptr;
 	if (frame->GetBytes(&bytes) == S_OK) {
-		if (rgb) {
-			pack_r210(*image, *_mode_size, static_cast<uint8_t*>(bytes), row_bytes);
-		} else {
-			pack_v210(*image, *_mode_size, static_cast<uint8_t*>(bytes), row_bytes);
+		auto out = static_cast<uint8_t*>(bytes);
+		switch (_pixel_format) {
+		case bmdFormat12BitRGBLE:
+			pack_r12l(*image, *_mode_size, out, row_bytes);
+			break;
+		case bmdFormat10BitRGB:
+			pack_r210(*image, *_mode_size, out, row_bytes);
+			break;
+		default:
+			pack_v210(*image, *_mode_size, out, row_bytes);
+			break;
 		}
 		_output->DisplayVideoFrameSync(frame);
 	}

@@ -104,6 +104,55 @@ pack_r210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
 
 
 int
+r12l_row_bytes(int width)
+{
+	return ((width + 7) / 8) * 36;
+}
+
+
+void
+pack_r12l(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
+{
+	DCPOMATIC_ASSERT(image.pixel_format() == AV_PIX_FMT_RGB48LE);
+	auto const size = image.size();
+	DCPOMATIC_ASSERT(size.width <= frame.width && size.height <= frame.height);
+
+	int const x_offset = (frame.width - size.width) / 2;
+	int const y_offset = (frame.height - size.height) / 2;
+
+	for (int y = 0; y < frame.height; ++y) {
+		auto row = out + y * out_row_bytes;
+		std::fill(row, row + out_row_bytes, 0);
+		int const image_y = y - y_offset;
+		if (image_y < 0 || image_y >= size.height) {
+			continue;
+		}
+
+		/* R, G and B of each pixel follow each other, 12 bits each, filling the bytes from their lowest bit:
+		 * 8 pixels in 36 bytes.
+		 */
+		auto in = image.data()[0] + image_y * image.stride()[0];
+		for (int x = 0; x < size.width; ++x) {
+			for (int component = 0; component < 3; ++component) {
+				uint32_t const v16 = in[0] | (in[1] << 8);
+				uint32_t const v12 = (v16 * 4095 + 32767) / 65535;
+				int const bit = ((x + x_offset) * 3 + component) * 12;
+				auto p = row + bit / 8;
+				if (bit % 8 == 0) {
+					p[0] = v12 & 0xff;
+					p[1] |= v12 >> 8;
+				} else {
+					p[0] |= (v12 & 0xf) << 4;
+					p[1] = v12 >> 4;
+				}
+				in += 2;
+			}
+		}
+	}
+}
+
+
+int
 v210_row_bytes(int width)
 {
 	return ((width + 47) / 48) * 128;
