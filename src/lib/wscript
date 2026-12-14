@@ -100,6 +100,7 @@ sources = """
           decoder.cc
           decoder_factory.cc
           decoder_part.cc
+          decklink_frame.cc
           digester.cc
           dkdm_recipient.cc
           dkdm_recipient_list.cc

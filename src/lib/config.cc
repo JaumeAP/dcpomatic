@@ -216,6 +216,7 @@ Config::set_defaults()
 	_enable_player_http_server = false;
 	_player_http_server_port = 8080;
 	_player_atmos_server_host = boost::none;
+	_player_decklink_output = boost::none;
 	_relative_paths = false;
 	_layout_for_short_screen = false;
 
@@ -742,6 +743,7 @@ try
 	_enable_player_http_server = f.optional_bool_child("EnablePlayerHTTPServer").get_value_or(false);
 	_player_http_server_port = f.optional_number_child<int>("PlayerHTTPServerPort").get_value_or(8080);
 	_player_atmos_server_host = f.optional_string_child("PlayerAtmosServerHost");
+	_player_decklink_output = f.optional_string_child("PlayerDeckLinkOutput");
 	_relative_paths = f.optional_bool_child("RelativePaths").get_value_or(false);
 	_layout_for_short_screen = f.optional_bool_child("LayoutForShortScreen").get_value_or(false);
 
@@ -1240,6 +1242,12 @@ Config::write_config() const
 		 * the Atmos of its DCPs (SMPTE ST 430-10 and ST 430-14); absent otherwise.
 		 */
 		cxml::add_text_child(root, "PlayerAtmosServerHost", *_player_atmos_server_host);
+	}
+	if (_player_decklink_output) {
+		/* [XML] PlayerDeckLinkOutput Display name of the Blackmagic DeckLink device that the player also shows
+		 * its video on; absent otherwise.
+		 */
+		cxml::add_text_child(root, "PlayerDeckLinkOutput", *_player_decklink_output);
 	}
 	/* [XML] RelativePaths 1 to write relative paths to project metadata files, 0 to use absolute paths */
 	cxml::add_text_child(root, "RelativePaths", _relative_paths ? "1" : "0");

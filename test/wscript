@@ -97,6 +97,7 @@ def build(bld):
                  dcdm_formats_test.cc
                  dcdm_round_trip_test.cc
                  dcp_subtitle_test.cc
+                 decklink_frame_test.cc
                  dpx_writer_test.cc
                  digest_test.cc
                  dkdm_recipient_list_test.cc

@@ -53,6 +53,9 @@
 #include "lib/font_config.h"
 #include "lib/http_server.h"
 #include "lib/atmos_server.h"
+#ifdef DCPOMATIC_OSX
+#include "wx/decklink_output.h"
+#endif
 #include "lib/image_jpeg.h"
 #include "lib/image_png.h"
 #include "lib/internal_player_server.h"
@@ -279,6 +282,9 @@ public:
 		_viewer.TooManyDropped.connect(bind(&DOMFrame::too_many_frames_dropped, this));
 		_viewer.Started.connect(bind(&DOMFrame::update_atmos_server, this, true));
 		_viewer.Stopped.connect(bind(&DOMFrame::update_atmos_server, this, false));
+#ifdef DCPOMATIC_OSX
+		_viewer.ImageChanged.connect(bind(&DOMFrame::update_decklink_output, this));
+#endif
 		_info = new PlayerInformation(_overall_panel, _viewer);
 		setup_main_sizer(Config::instance()->player_mode());
 #ifdef __WXOSX__
@@ -329,6 +335,9 @@ public:
 		setup_internal_player_server();
 		setup_http_server();
 		setup_atmos_server();
+#ifdef DCPOMATIC_OSX
+		setup_decklink_output();
+#endif
 
 		SetDropTarget(new DCPDropTarget(this));
 	}
@@ -1216,6 +1225,11 @@ private:
 		if (Config::instance()->player_atmos_server_host() != _atmos_server_host) {
 			setup_atmos_server();
 		}
+#ifdef DCPOMATIC_OSX
+		if (Config::instance()->player_decklink_output() != _decklink_output_device) {
+			setup_decklink_output();
+		}
+#endif
 	}
 
 	void stop_http_server()
@@ -1301,6 +1315,38 @@ private:
 			_atmos_server->set_output(playing);
 		}
 	}
+
+#ifdef DCPOMATIC_OSX
+	void setup_decklink_output()
+	{
+		_decklink_output.reset();
+
+		auto device = Config::instance()->player_decklink_output();
+		_decklink_output_device = device;
+		if (!device) {
+			return;
+		}
+
+		try {
+			_decklink_output = std::make_unique<DeckLinkOutput>(*device);
+		} catch (std::exception& e) {
+			error_dialog(this, wxString::Format(_("Could not show video on the Blackmagic device %s."), std_to_wx(*device)), std_to_wx(e.what()));
+			return;
+		}
+
+		update_decklink_output();
+	}
+
+	/** Show the frame that the viewer is showing on the Blackmagic device too, if there is one */
+	void update_decklink_output()
+	{
+		if (_decklink_output && _film) {
+			if (auto image = _viewer.last_image()) {
+				_decklink_output->show(image, _film);
+			}
+		}
+	}
+#endif
 
 	void setup_internal_player_server()
 	{
@@ -1453,6 +1499,11 @@ private:
 	std::unique_ptr<AtmosServer> _atmos_server;
 	/** The host _atmos_server was set up for */
 	boost::optional<std::string> _atmos_server_host;
+#ifdef DCPOMATIC_OSX
+	std::unique_ptr<DeckLinkOutput> _decklink_output;
+	/** The device _decklink_output was set up for */
+	boost::optional<std::string> _decklink_output_device;
+#endif
 	struct timeval _last_http_server_update = { 0, 0 };
 	wx_ptr<AudioDialog> _audio_dialog;
 	bool _auto_play;
