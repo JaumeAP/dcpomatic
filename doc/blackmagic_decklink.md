@@ -116,6 +116,21 @@ the PCIe counterpart of the UltraStudio 4K Extreme 3 for the player's dual-link 
    (SMPTE 372M) as one combination; the card might send dual link at 3G instead, which the CP2210
    does not take. The same driver check as above applies.
 
+## Device comparison
+
+| Device                   | Connection                              | SDI outputs                   | Dual link             | 2K DCI 24 | 4K DCI      | SDI colour                                      | Price (USD) |
+| ------------------------ | --------------------------------------- | ----------------------------- | --------------------- | --------- | ----------- | ----------------------------------------------- | ----------- |
+| DeckLink Mini Monitor 4K | PCIe Gen 2 x4                           | 1 x 6G                        | No                    | Yes       | 23.98 to 25 | 10-bit 4:2:2 Y'CbCr                             | 229         |
+| UltraStudio Monitor 3G   | Thunderbolt 3                           | 1 x 3G                        | No                    | Yes       | No          | 12-bit RGB up to 1080p30; 10-bit 4:2:2 in all   | not checked |
+| UltraStudio 4K Mini      | Thunderbolt 3                           | 2 x program and 1 x loop, 12G | Not in its tech specs | Yes       | 23.98 to 60 | 12-bit RGB up to 4Kp30 DCI; 10-bit 4:2:2 in all | 1,229       |
+| DeckLink 8K Pro Mini     | PCIe Gen 3 x8                           | 4 x 12G                       | Yes (not rechecked)   | Yes       | up to 60    | 12-bit RGB (not rechecked)                      | not checked |
+| DeckLink 8K Pro G2       | PCIe Gen 3 x8, 2 slots, auxiliary power | 4 x 12G                       | Yes                   | Yes       | Yes         | 12-bit RGB in 2K and 4K                         | 855         |
+| UltraStudio 4K Extreme 3 | Thunderbolt 3 or PCIe Gen 2 x4          | 2 x 12G and 2 x 6G            | Yes                   | Yes       | 23.98 to 60 | 12-bit RGB up to 2160p30; 10-bit 4:2:2 in all   | 3,549       |
+
+1. 2K DCI at 48 fps: only the DeckLink 8K Pro G2 and the UltraStudio 4K Extreme 3 list it.
+1. No source confirms, for any device, the dual-link combination the CP2210 needs: 2K DCI at
+   24 fps as 12-bit RGB over 1.5G dual link (SMPTE 372M).
+
 ## Software needed on the Mac
 
 1. Blackmagic Desktop Video (driver), from the Blackmagic support site. It installs
