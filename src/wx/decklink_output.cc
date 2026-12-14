@@ -161,7 +161,7 @@ DeckLinkOutput::thread()
 }
 
 
-/** Enable the output in the smallest mode of the device that holds size at frame_rate, in 10-bit RGB.
+/** Enable the output in the smallest mode of the device that holds size at frame_rate, in 10-bit RGB or Y'CbCr.
  *  @return true if the output is enabled.
  */
 bool
@@ -199,14 +199,21 @@ DeckLinkOutput::set_mode(dcp::Size size, int frame_rate)
 		return false;
 	}
 
-	BMDDisplayMode actual;
-	bool supported = false;
-	if (
-		_output->DoesSupportVideoMode(
-			bmdVideoConnectionUnspecified, mode->id, bmdFormat10BitRGB, bmdNoVideoOutputConversion, bmdSupportedVideoModeDefault, &actual, &supported
-			) != S_OK || !supported
-	   ) {
-		LOG_ERROR("The Blackmagic device cannot output 10-bit RGB at {}x{}, {} frames per second", mode->size.width, mode->size.height, frame_rate);
+	/* RGB keeps all of the colour; SDI-only devices such as the Mini Monitor 4K may take only Y'CbCr */
+	auto supports = [this, &mode](BMDPixelFormat format) {
+		BMDDisplayMode actual;
+		bool supported = false;
+		return _output->DoesSupportVideoMode(
+			bmdVideoConnectionUnspecified, mode->id, format, bmdNoVideoOutputConversion, bmdSupportedVideoModeDefault, &actual, &supported
+			) == S_OK && supported;
+	};
+
+	if (supports(bmdFormat10BitRGB)) {
+		_pixel_format = bmdFormat10BitRGB;
+	} else if (supports(bmdFormat10BitYUV)) {
+		_pixel_format = bmdFormat10BitYUV;
+	} else {
+		LOG_ERROR("The Blackmagic device cannot output 10-bit RGB or Y'CbCr at {}x{}, {} frames per second", mode->size.width, mode->size.height, frame_rate);
 		return false;
 	}
 
@@ -232,15 +239,20 @@ DeckLinkOutput::display(shared_ptr<const PlayerVideo> video, shared_ptr<const Fi
 
 	auto image = full->image(force(AV_PIX_FMT_RGB48LE), VideoRange::FULL, false);
 
-	int const row_bytes = r210_row_bytes(_mode_size->width);
+	bool const rgb = _pixel_format == bmdFormat10BitRGB;
+	int const row_bytes = rgb ? r210_row_bytes(_mode_size->width) : v210_row_bytes(_mode_size->width);
 	IDeckLinkMutableVideoFrame* frame = nullptr;
-	if (_output->CreateVideoFrame(_mode_size->width, _mode_size->height, row_bytes, bmdFormat10BitRGB, bmdFrameFlagDefault, &frame) != S_OK) {
+	if (_output->CreateVideoFrame(_mode_size->width, _mode_size->height, row_bytes, _pixel_format, bmdFrameFlagDefault, &frame) != S_OK) {
 		throw runtime_error("could not create a frame");
 	}
 
 	void* bytes = nullptr;
 	if (frame->GetBytes(&bytes) == S_OK) {
-		pack_r210(*image, *_mode_size, static_cast<uint8_t*>(bytes), row_bytes);
+		if (rgb) {
+			pack_r210(*image, *_mode_size, static_cast<uint8_t*>(bytes), row_bytes);
+		} else {
+			pack_v210(*image, *_mode_size, static_cast<uint8_t*>(bytes), row_bytes);
+		}
 		_output->DisplayVideoFrameSync(frame);
 	}
 	frame->Release();

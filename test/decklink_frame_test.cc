@@ -93,3 +93,81 @@ BOOST_AUTO_TEST_CASE(pack_r210_test)
 	BOOST_CHECK_EQUAL(word(2, 1), mixed);
 	BOOST_CHECK_EQUAL(word(3, 1), black);
 }
+
+
+BOOST_AUTO_TEST_CASE(v210_row_bytes_test)
+{
+	/* From the DeckLink SDK manual's 'v210' row formula: ((width + 47) / 48) * 128 */
+	BOOST_CHECK_EQUAL(v210_row_bytes(2048), 5504);
+	BOOST_CHECK_EQUAL(v210_row_bytes(4096), 11008);
+	BOOST_CHECK_EQUAL(v210_row_bytes(6), 128);
+}
+
+
+BOOST_AUTO_TEST_CASE(pack_v210_test)
+{
+	/* Red, red over white, black; centred in a 6x2 frame */
+	Image image(AV_PIX_FMT_RGB48LE, { 2, 2 }, Image::Alignment::PADDED);
+	uint16_t const rows[2][6] = { { 65535, 0, 0, 65535, 0, 0 }, { 65535, 65535, 65535, 0, 0, 0 } };
+	for (int y = 0; y < 2; ++y) {
+		auto p = image.data()[0] + y * image.stride()[0];
+		for (int i = 0; i < 6; ++i) {
+			p[i * 2] = rows[y][i] & 0xff;
+			p[i * 2 + 1] = rows[y][i] >> 8;
+		}
+	}
+
+	int const row_bytes = v210_row_bytes(6);
+	vector<uint8_t> out(row_bytes * 2, 0xaa);
+	pack_v210(image, { 6, 2 }, out.data(), row_bytes);
+
+	auto word = [&](int y, int i) {
+		auto p = out.data() + y * row_bytes + i * 4;
+		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+	};
+	auto pack = [](uint32_t a, uint32_t b, uint32_t c) {
+		return a | (b << 10) | (c << 20);
+	};
+
+	/* Rec. 709 10-bit video levels: black is Y'CbCr 64, 512, 512, white 940, 512, 512 and red 250, 409, 960
+	 * (Rec. ITU-R BT.709-6 table 4.6 with 10-bit quantisation).  Words hold Cb0 Y0 Cr0, Y1 Cb2 Y2, Cr2 Y3 Cb4,
+	 * Y4 Cr4 Y5, each from bit 0; chroma is shared by each pair of pixels.
+	 */
+	BOOST_CHECK_EQUAL(word(0, 0), pack(512, 64, 512));
+	BOOST_CHECK_EQUAL(word(0, 1), pack(64, 409, 250));
+	BOOST_CHECK_EQUAL(word(0, 2), pack(960, 250, 512));
+	BOOST_CHECK_EQUAL(word(0, 3), pack(64, 512, 64));
+
+	BOOST_CHECK_EQUAL(word(1, 0), pack(512, 64, 512));
+	BOOST_CHECK_EQUAL(word(1, 1), pack(64, 512, 940));
+	BOOST_CHECK_EQUAL(word(1, 2), pack(512, 64, 512));
+	BOOST_CHECK_EQUAL(word(1, 3), pack(64, 512, 64));
+
+	/* Red filling the frame's first pair of pixels: the first word holds its Cb, Y and Cr */
+	Image red(AV_PIX_FMT_RGB48LE, { 6, 1 }, Image::Alignment::PADDED);
+	for (int x = 0; x < 6; ++x) {
+		auto p = red.data()[0] + x * 6;
+		p[0] = p[1] = 0xff;
+		p[2] = p[3] = p[4] = p[5] = 0;
+	}
+	vector<uint8_t> red_out(row_bytes, 0xaa);
+	pack_v210(red, { 6, 1 }, red_out.data(), row_bytes);
+	auto red_word = [&](int i) {
+		auto p = red_out.data() + i * 4;
+		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+	};
+	BOOST_CHECK_EQUAL(red_word(0), pack(409, 250, 960));
+	BOOST_CHECK_EQUAL(red_word(1), pack(250, 409, 250));
+	BOOST_CHECK_EQUAL(red_word(2), pack(960, 250, 409));
+	BOOST_CHECK_EQUAL(red_word(3), pack(250, 960, 250));
+
+	/* The rest of each row is black */
+	for (int y = 0; y < 2; ++y) {
+		for (int i = 4; i < row_bytes / 4; i += 4) {
+			BOOST_CHECK_EQUAL(word(y, i), pack(512, 64, 512));
+			BOOST_CHECK_EQUAL(word(y, i + 1), pack(64, 512, 64));
+			BOOST_CHECK_EQUAL(word(y, i + 2), pack(512, 64, 512));
+			BOOST_CHECK_EQUAL(word(y, i + 3), pack(64, 512, 64));
+		}
+	}
+}

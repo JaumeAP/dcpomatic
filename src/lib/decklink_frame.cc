@@ -22,6 +22,8 @@
 #include "dcpomatic_assert.h"
 #include "decklink_frame.h"
 #include "image.h"
+#include <algorithm>
+#include <cmath>
 
 
 using std::vector;
@@ -96,6 +98,96 @@ pack_r210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
 			auto const b = in[4] | (in[5] << 8);
 			write_big_endian(row + (x + x_offset) * 4, (video_level(r) << 20) | (video_level(g) << 10) | video_level(b));
 			in += 6;
+		}
+	}
+}
+
+
+int
+v210_row_bytes(int width)
+{
+	return ((width + 47) / 48) * 128;
+}
+
+
+namespace {
+
+struct YCbCr
+{
+	uint32_t y;
+	uint32_t cb;
+	uint32_t cr;
+};
+
+}
+
+
+/** @return R'G'B' from 0 to 65535 as 10-bit Rec. 709 Y'CbCr with video levels */
+static YCbCr
+rec709(uint16_t r, uint16_t g, uint16_t b)
+{
+	double const rn = r / 65535.0;
+	double const gn = g / 65535.0;
+	double const bn = b / 65535.0;
+	double const y = 0.2126 * rn + 0.7152 * gn + 0.0722 * bn;
+	return {
+		static_cast<uint32_t>(std::lrint(64 + 876 * y)),
+		static_cast<uint32_t>(std::lrint(512 + 448 * (bn - y) / 1.8556 * 2)),
+		static_cast<uint32_t>(std::lrint(512 + 448 * (rn - y) / 1.5748 * 2))
+	};
+}
+
+
+static void
+write_little_endian(uint8_t* p, uint32_t word)
+{
+	p[0] = word & 0xff;
+	p[1] = (word >> 8) & 0xff;
+	p[2] = (word >> 16) & 0xff;
+	p[3] = word >> 24;
+}
+
+
+void
+pack_v210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
+{
+	DCPOMATIC_ASSERT(image.pixel_format() == AV_PIX_FMT_RGB48LE);
+	auto const size = image.size();
+	DCPOMATIC_ASSERT(size.width <= frame.width && size.height <= frame.height);
+
+	int const x_offset = (frame.width - size.width) / 2;
+	int const y_offset = (frame.height - size.height) / 2;
+	/* Each 16 bytes of a row hold 6 pixels */
+	int const groups = out_row_bytes / 16;
+	YCbCr const black = { 64, 512, 512 };
+	vector<YCbCr> line(groups * 6);
+
+	for (int y = 0; y < frame.height; ++y) {
+		std::fill(line.begin(), line.end(), black);
+		int const image_y = y - y_offset;
+		if (image_y >= 0 && image_y < size.height) {
+			auto in = image.data()[0] + image_y * image.stride()[0];
+			for (int x = 0; x < size.width; ++x) {
+				line[x + x_offset] = rec709(in[0] | (in[1] << 8), in[2] | (in[3] << 8), in[4] | (in[5] << 8));
+				in += 6;
+			}
+		}
+
+		auto row = out + y * out_row_bytes;
+		for (int group = 0; group < groups; ++group) {
+			auto const p = line.data() + group * 6;
+			/* Each pair of pixels shares the mean of their chroma */
+			auto chroma = [p](int i) {
+				return YCbCr{0, (p[i].cb + p[i + 1].cb + 1) / 2, (p[i].cr + p[i + 1].cr + 1) / 2};
+			};
+			auto const c0 = chroma(0);
+			auto const c2 = chroma(2);
+			auto const c4 = chroma(4);
+			auto const words = row + group * 16;
+			write_little_endian(words, c0.cb | (p[0].y << 10) | (c0.cr << 20));
+			write_little_endian(words + 4, p[1].y | (c2.cb << 10) | (p[2].y << 20));
+			write_little_endian(words + 8, c2.cr | (p[3].y << 10) | (c4.cb << 20));
+			write_little_endian(words + 12, p[4].y | (c4.cr << 10) | (p[5].y << 20));
 		}
 	}
 }
