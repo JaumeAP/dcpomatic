@@ -29,10 +29,8 @@ Model `BDLKMINIMON4K`, about USD 229.
 1. Operating systems: macOS 14 Sonoma or later, Windows 10 and 11 (64-bit), Linux.
 1. A Mac without PCIe slots (Mac Studio, Mac mini) needs a Thunderbolt PCIe enclosure.
 
-Alternative: DeckLink 8K Pro Mini (`BDLKHCPRO8K12GMINI`), also low profile. It has 4 x 12G-SDI
-and no HDMI, does capture and playback, and outputs 4K DCI up to 60p. Audio is 16 channels at 2K
-and below, 64 in 4K. It needs a PCIe Gen 3 x8 or x16 slot (not x4),
-draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monitor 4K is enough.
+Alternative: the DeckLink 8K Pro Mini (section below), also low profile, with dual link but no
+HDMI. For DCP playback on one SDI cable up to 4K DCI 24p the Mini Monitor 4K is enough.
 
 ## USB4 / Thunderbolt device for one SDI cable: UltraStudio Express Monitor 3G
 
@@ -118,18 +116,45 @@ the PCIe counterpart of the UltraStudio 4K Extreme 3 for the player's dual-link 
    (SMPTE 372M) as one combination; the card might send dual link at 3G instead, which the CP2210
    does not take. The same driver check as above applies.
 
+## Low-profile PCIe card for dual link: DeckLink 8K Pro Mini
+
+Model `BDLKHCPRO8K12GMINI` (product code `W-DLK-44`), USD 789 on Blackmagic's store and at B&H
+(USD 695 at its launch in 2023). The low-profile counterpart of the DeckLink 8K Pro G2: one slot,
+no auxiliary power cable, no HDMI.
+
+1. Form factor: low-profile PCIe card, capture and playback; a low-profile bracket is supplied.
+   Power 18 W. A Mac without PCIe slots needs a Thunderbolt PCIe enclosure.
+1. Bus: PCIe Gen 3, 8 lanes; fits x8 and x16 slots (not x4).
+1. SDI: 4 x bi-directional 12G-SDI on Micro BNC connectors (cables or adapters to full-size BNC
+   are needed for the CP2210); "SD/HD/2K/4K/8K, single, dual link and quad link 4:2:2/4:4:4",
+   2D/3D switchable.
+1. SDI compliance: SMPTE 259M, 274M, 292M, 296M, 372M, 424M, 425M, 2036-1, 2048-1, 2081-10,
+   2081-11, 2081-12, 2082-10, 2082-11, 2082-12 and ST 2108-1: it includes SMPTE 292M and
+   SMPTE 372M (HD dual link). The tech specs give no list of SDI rates, so 1.5G is not stated in so
+   many words.
+1. Colour: "8, 10, 12-bit RGB 4:4:4 in all modes up to 8Kp30 DCI, and 8, 10-bit YUV 4:2:2 in all
+   modes"; Rec. 601, Rec. 709, Rec. 2020.
+1. Cinema formats: 2K DCI and 4K DCI at 23.98, 24, 25, 29.97, 30, 47.95, 48, 50, 59.94, 60, 95.90,
+   96, 100, 119.88 and 120 fps; 2K DCI also PsF at 23.98 to 30.
+1. Audio: 16, 32 or 64 channels embedded in SDI, depending on resolution, frame rate and link
+   configuration.
+1. Operating systems: macOS 15 Sequoia or later, Windows 10 and 11, Linux.
+1. Not confirmed by any Blackmagic document: 2K DCI 24p as 12-bit RGB 4:4:4 over 1.5G dual link
+   (SMPTE 372M) as one combination, as for the DeckLink 8K Pro G2. The same driver check applies.
+
 ## Device comparison
 
-| Device                         | Connection                              | SDI outputs                   | Dual link             | 2K DCI 24 | 4K DCI      | SDI colour                                      | Price (USD) |
-| ------------------------------ | --------------------------------------- | ----------------------------- | --------------------- | --------- | ----------- | ----------------------------------------------- | ----------- |
-| DeckLink Mini Monitor 4K       | PCIe Gen 2 x4                           | 1 x 6G                        | No                    | Yes       | 23.98 to 25 | 10-bit 4:2:2 Y'CbCr                             | 229         |
-| UltraStudio Express Monitor 3G | USB4 / Thunderbolt 4 (USB-C 40 Gbps)    | 1 x 3G                        | No                    | Yes       | No          | 12-bit RGB up to 1080p30; 10-bit 4:2:2 in all   | 179         |
-| UltraStudio 4K Mini            | Thunderbolt 3                           | 2 x program and 1 x loop, 12G | Not in its tech specs | Yes       | 23.98 to 60 | 12-bit RGB up to 4Kp30 DCI; 10-bit 4:2:2 in all | 1,229       |
-| DeckLink 8K Pro Mini           | PCIe Gen 3 x8                           | 4 x 12G                       | Yes (not rechecked)   | Yes       | up to 60    | 12-bit RGB (not rechecked)                      | not checked |
-| DeckLink 8K Pro G2             | PCIe Gen 3 x8, 2 slots, auxiliary power | 4 x 12G                       | Yes                   | Yes       | Yes         | 12-bit RGB in 2K and 4K                         | 855         |
-| UltraStudio 4K Extreme 3       | Thunderbolt 3 or PCIe Gen 2 x4          | 2 x 12G and 2 x 6G            | Yes                   | Yes       | 23.98 to 60 | 12-bit RGB up to 2160p30; 10-bit 4:2:2 in all   | 3,549       |
+| Device                         | Connection                              | SDI outputs                   | Dual link             | 2K DCI 24 | 4K DCI       | SDI colour                                      | Price (USD) |
+| ------------------------------ | --------------------------------------- | ----------------------------- | --------------------- | --------- | ------------ | ----------------------------------------------- | ----------- |
+| DeckLink Mini Monitor 4K       | PCIe Gen 2 x4                           | 1 x 6G                        | No                    | Yes       | 23.98 to 25  | 10-bit 4:2:2 Y'CbCr                             | 229         |
+| UltraStudio Express Monitor 3G | USB4 / Thunderbolt 4 (USB-C 40 Gbps)    | 1 x 3G                        | No                    | Yes       | No           | 12-bit RGB up to 1080p30; 10-bit 4:2:2 in all   | 179         |
+| UltraStudio 4K Mini            | Thunderbolt 3                           | 2 x program and 1 x loop, 12G | Not in its tech specs | Yes       | 23.98 to 60  | 12-bit RGB up to 4Kp30 DCI; 10-bit 4:2:2 in all | 1,229       |
+| DeckLink 8K Pro Mini           | PCIe Gen 3 x8, low profile              | 4 x 12G (Micro BNC)           | Yes                   | Yes       | 23.98 to 120 | 12-bit RGB up to 8Kp30 DCI; 10-bit 4:2:2 in all | 789         |
+| DeckLink 8K Pro G2             | PCIe Gen 3 x8, 2 slots, auxiliary power | 4 x 12G                       | Yes                   | Yes       | Yes          | 12-bit RGB in 2K and 4K                         | 855         |
+| UltraStudio 4K Extreme 3       | Thunderbolt 3 or PCIe Gen 2 x4          | 2 x 12G and 2 x 6G            | Yes                   | Yes       | 23.98 to 60  | 12-bit RGB up to 2160p30; 10-bit 4:2:2 in all   | 3,549       |
 
-1. 2K DCI at 48 fps: only the DeckLink 8K Pro G2 and the UltraStudio 4K Extreme 3 list it.
+1. 2K DCI at 48 fps: only the DeckLink 8K Pro G2, the DeckLink 8K Pro Mini and the UltraStudio
+   4K Extreme 3 list it.
 1. No source confirms, for any device, the dual-link combination the CP2210 needs: 2K DCI at
    24 fps as 12-bit RGB over 1.5G dual link (SMPTE 372M).
 
@@ -357,8 +382,8 @@ post-production and screening rooms. No current 4K xenon model was found (no CP4
       4096 x 2160 at 24, 25 and 30 fps, Y'CbCr or RGB 4:4:4, 10 or 12 bits per component (table
       below).
    1. Dual link: the guide's summary says 6G, 3G and HD-SDI, but its format table lists only
-      dual-link 3G and 6G formats. Both the UltraStudio 4K Extreme 3 and the DeckLink 8K Pro G2
-      have dual-link outputs.
+      dual-link 3G and 6G formats. The UltraStudio 4K Extreme 3, the DeckLink 8K Pro G2 and the
+      DeckLink 8K Pro Mini have dual-link outputs.
    1. Also 2 x HDMI 2.0.
    1. Its 4096 x 2160 panel fits these connections: 4K DCI at 24 fps goes on one 12G-SDI cable or
       on two cables in dual link.
@@ -452,6 +477,10 @@ What this means for the player:
    https://shop.solotech.com/products/blackmagic-design-decklink-mini-monitor-4k-pci-card
 1. Blackmagic, DeckLink 8K Pro Mini:
    https://www.blackmagicdesign.com/uk/store/record-capture-playback/decklink/W-DLK-44
+1. Blackmagic, DeckLink 8K Pro Mini tech specs:
+   https://www.blackmagicdesign.com/products/decklink/techspecs/W-DLK-44
+1. B&H, DeckLink 8K Pro Mini:
+   https://www.bhphotovideo.com/c/product/1789441-REG/blackmagic_design_bdlkhcpro8k12gmini_decklink_8k_pro_mini.html
 1. Blackmagic, UltraStudio tech specs (Express Monitor 3G and 4K Mini):
    https://www.blackmagicdesign.com/products/ultrastudio/techspecs/W-DLUS-11
 1. Unique Photo, UltraStudio Monitor 3G discontinued: https://www.uniquephoto.com/product/ultrastudiomonitor3g
