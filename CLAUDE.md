@@ -16,7 +16,8 @@
 1. Test the GUI with an empty `HOME` unless the user asks for the real configuration (`~/Library/Preferences/com.dcpomatic/2/2.18/`); the GUI rewrites `config.xml` at start.
 1. Claude cannot see the GUI window over SSH (no screenshot, no accessibility permission): tell the user to look.
 1. Do not use CommandLineTools `lldb` (it hangs). Xcode 27.2 is installed at `/Applications/Xcode.app` and `xcode-select` points to it (license accepted 2026-11-15); its `lldb` is untested here.
-1. When the prefix's OpenJPEG is rebuilt, it must keep `-ffp-contract=off` (no FMA) or `remake_with_subtitle_test` fails by 1.
+1. The prefix's OpenJPEG is Carl's branch `dcpomatic-2.5.4` of `https://git.carlh.net/git/openjpeg.git` (`92f87473`: v2.5.4 plus the commit that drops the cinema profiles' 250 Mbit/s cap, DCP-o-matic bug #1665), not upstream `master`, which caps J2K at 250 Mbit/s and fails `bandwidth_test`. Rebuilt 2026-12-14 with its cscript's options (Release, `BUILD_CODEC=OFF`), shared only. When it is rebuilt, it must keep `-ffp-contract=off` (no FMA) or `remake_with_subtitle_test` fails by 1.
+1. The prefix's FFmpeg 7.0.1 has `--enable-libx264 --enable-libdav1d`, as Carl's `carl-configure` (rebuilt 2026-12-14; without x264 the 13 `ffmpeg_encoder_*h264*` tests fail). Its `ffprobe` is in `dcpomatic-carl/bin/`, not in the prefix, which has no FFmpeg programs; the test runner links it next to `unit-tests` and puts that folder on `PATH`, where Carl's `ffcmp` (`cscript`, commit `26f17612f391`) also goes once it can be cloned. The libraries replaced on 2026-12-14 are in `dcpomatic-carl/backup-ffmpeg-prefix-2026-12-14/` and `backup-openjpeg-prefix-2026-12-14/`.
 
 ## Commands
 
