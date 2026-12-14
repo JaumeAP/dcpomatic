@@ -347,11 +347,11 @@ With the Mini Monitor 4K (one SDI output, no dual link) into HD-SDI A:
 
 Formats both ends share on one cable, best first:
 
-| Picture            | Rate (fps)                 | Sampling and depth   | Mini Monitor 4K SDI       | CP2210 one HD-SDI cable                                            |
-| ------------------ | -------------------------- | -------------------- | ------------------------- | ------------------------------------------------------------------ |
-| 2K DCI 2048 x 1080 | 24, 23.98, 25              | 4:2:2 Y'CbCr, 10-bit | listed (2K DCI, SDI only) | not in Table A.1 for 2D; carried per cable in 3D; reported to work |
-| HD 1920 x 1080     | 23.98 / 24, 25, 29.97 / 30 | 4:2:2 Y'CbCr, 10-bit | listed                    | listed                                                             |
-| HD 1920 x 1080 PsF | 23.98 / 24, 25, 29.97 / 30 | 4:2:2 Y'CbCr, 10-bit | listed                    | listed (SMPTE RP 211)                                              |
+| Picture            | Rate (fps)         | Sampling and depth   | Mini Monitor 4K SDI       | CP2210 one HD-SDI cable                                            |
+| ------------------ | ------------------ | -------------------- | ------------------------- | ------------------------------------------------------------------ |
+| 2K DCI 2048 x 1080 | 24, 25             | 4:2:2 Y'CbCr, 10-bit | listed (2K DCI, SDI only) | not in Table A.1 for 2D; carried per cable in 3D; reported to work |
+| HD 1920 x 1080     | 24, 25, 29.97 / 30 | 4:2:2 Y'CbCr, 10-bit | listed                    | listed                                                             |
+| HD 1920 x 1080 PsF | 24, 25, 29.97 / 30 | 4:2:2 Y'CbCr, 10-bit | listed                    | listed (SMPTE RP 211)                                              |
 
 1. The maximum is 2K DCI, 2048 x 1080 at 24 fps, 10-bit 4:2:2 Y'CbCr: what the player sends for a
    2K DCP. If the projector refuses it, the next is 1920 x 1080 at 24 fps, 10-bit 4:2:2, which
