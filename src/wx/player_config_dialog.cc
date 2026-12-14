@@ -26,6 +26,10 @@
 
 #include "check_box.h"
 #include "dcpomatic_choice.h"
+#ifdef DCPOMATIC_OSX
+#include "decklink_output.h"
+#include <algorithm>
+#endif
 #include "dir_picker_ctrl.h"
 #include "editable_list.h"
 #include "email_dialog.h"
@@ -112,6 +116,13 @@ private:
 		table->Add(_atmos_server_host, wxGBPosition(r, 1));
 		++r;
 
+#ifdef DCPOMATIC_OSX
+		add_label_to_sizer(table, _panel, _("Also show video on Blackmagic device"), true, wxGBPosition(r, 0));
+		_decklink_output = new wxChoice(_panel, wxID_ANY);
+		table->Add(_decklink_output, wxGBPosition(r, 1));
+		++r;
+#endif
+
 		add_label_to_sizer(table, _panel, _("Start player as"), true, wxGBPosition(r, 0));
 		_player_mode = new wxChoice(_panel, wxID_ANY);
 		_player_mode->Append(_("window"));
@@ -162,6 +173,9 @@ private:
 		/* Not on every key: each change restarts the server */
 		_atmos_server_host->Bind(wxEVT_TEXT_ENTER, boost::bind(&PlayerGeneralPage::atmos_server_changed, this));
 		_atmos_server_host->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent& ev) { atmos_server_changed(); ev.Skip(); });
+#ifdef DCPOMATIC_OSX
+		_decklink_output->Bind(wxEVT_CHOICE, boost::bind(&PlayerGeneralPage::decklink_output_changed, this));
+#endif
 
 		setup_sensitivity();
 	}
@@ -205,6 +219,24 @@ private:
 		if (auto host = config->player_atmos_server_host()) {
 			checked_set(_atmos_server_host, *host);
 		}
+
+#ifdef DCPOMATIC_OSX
+		_decklink_output->Clear();
+		_decklink_output->Append(_("None"));
+		auto devices = DeckLinkOutput::devices();
+		auto const device = config->player_decklink_output();
+		/* Keep a configured device that is not connected now, so that it is not forgotten */
+		if (device && std::find(devices.begin(), devices.end(), *device) == devices.end()) {
+			devices.push_back(*device);
+		}
+		for (auto const& name: devices) {
+			_decklink_output->Append(std_to_wx(name));
+		}
+		_decklink_output->SetSelection(0);
+		if (device) {
+			_decklink_output->SetSelection(std::find(devices.begin(), devices.end(), *device) - devices.begin() + 1);
+		}
+#endif
 
 		setup_sensitivity();
 	}
@@ -272,6 +304,18 @@ private:
 		setup_sensitivity();
 	}
 
+#ifdef DCPOMATIC_OSX
+	void decklink_output_changed()
+	{
+		auto const selection = _decklink_output->GetSelection();
+		if (selection > 0) {
+			Config::instance()->set_player_decklink_output(wx_to_std(_decklink_output->GetString(selection)));
+		} else {
+			Config::instance()->set_player_decklink_output(boost::none);
+		}
+	}
+#endif
+
 	void setup_sensitivity()
 	{
 		_http_server_port->Enable(_enable_http_server->get());
@@ -287,6 +331,9 @@ private:
 	wxSpinCtrl* _http_server_port = nullptr;
 	CheckBox* _enable_atmos_server = nullptr;
 	wxTextCtrl* _atmos_server_host = nullptr;
+#ifdef DCPOMATIC_OSX
+	wxChoice* _decklink_output = nullptr;
+#endif
 };
 
 

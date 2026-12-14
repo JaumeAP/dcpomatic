@@ -695,6 +695,13 @@ public:
 		return _player_atmos_server_host;
 	}
 
+	/** @return the display name of the Blackmagic DeckLink device that the player should also show its video on,
+	 *  or none.
+	 */
+	boost::optional<std::string> player_decklink_output() const {
+		return _player_decklink_output;
+	}
+
 	bool relative_paths() const {
 		return _relative_paths;
 	}
@@ -1283,6 +1290,10 @@ public:
 		maybe_set(_player_atmos_server_host, host);
 	}
 
+	void set_player_decklink_output(boost::optional<std::string> device) {
+		maybe_set(_player_decklink_output, device);
+	}
+
 	void set_relative_paths(bool relative) {
 		maybe_set(_relative_paths, relative);
 	}
@@ -1547,6 +1558,7 @@ private:
 	bool _enable_player_http_server;
 	int _player_http_server_port;
 	boost::optional<std::string> _player_atmos_server_host;
+	boost::optional<std::string> _player_decklink_output;
 	bool _relative_paths;
 	bool _layout_for_short_screen;
 

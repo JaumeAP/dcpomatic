@@ -354,8 +354,8 @@ def build(bld):
         obj.uselib += 'WINSOCK2 OLE32 DSOUND WINMM KSUSER GL GLU GLEW '
         obj.source += ' i18n_setup_windows.cc'
     if bld.env.TARGET_OSX:
-        obj.framework = ['CoreAudio', 'OpenGL']
-        obj.source += ' i18n_setup_osx.cc'
+        obj.framework = ['CoreAudio', 'CoreFoundation', 'OpenGL']
+        obj.source += ' i18n_setup_osx.cc decklink_output.cc decklink-sdk/mac/DeckLinkAPIDispatch.cpp'
     obj.use = 'libdcpomatic2'
     obj.target = 'dcpomatic2-wx'
 
