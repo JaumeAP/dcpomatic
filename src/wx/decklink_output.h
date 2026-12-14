@@ -40,9 +40,12 @@ class PlayerVideo;
 /** Shows the player's video, at full resolution, on the SDI or HDMI output of a Blackmagic DeckLink or UltraStudio
  *  device, through Blackmagic's Desktop Video driver (which must be installed; it is loaded when needed).
  *
+ *  Audio reaches the device through the CoreAudio device "Blackmagic Audio" that the driver adds, chosen in the
+ *  sound preferences.
+ *
  *  shortcut: frames are shown as the player shows them (DisplayVideoFrameSync), so the output lags the
- *  player's audio by the time it takes to decode a full-resolution frame, and there is no audio on the output;
- *  schedule frames on the device's clock and play the audio through it if the lag matters.
+ *  player's audio by the time it takes to decode a full-resolution frame (the player's audio delay preference
+ *  compensates it); schedule frames on the device's clock if the lag varies too much.
  */
 class DeckLinkOutput
 {
@@ -71,6 +74,8 @@ private:
 
 	/** The size of the device's current mode, if its output is enabled */
 	boost::optional<dcp::Size> _mode_size;
+	/** The BMDPixelFormat of the current mode: 10-bit RGB or, if the device cannot take that, 10-bit Y'CbCr */
+	uint32_t _pixel_format = 0;
 	/** The frame size and rate that the current mode, or the last attempt to find one, was for */
 	boost::optional<std::pair<dcp::Size, int>> _mode_for;
 

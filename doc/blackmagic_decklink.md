@@ -1,0 +1,96 @@
+# Blackmagic DeckLink output in the player (macOS)
+
+The player can also show its video on the SDI or HDMI output of a Blackmagic DeckLink or
+UltraStudio device (fork PRs #56 and the 10-bit Y'CbCr follow-up). This note records the chosen
+card, how the output works and what is still untested. Gathered on 2026-12-14; check the vendor
+pages again before buying.
+
+## Chosen card: DeckLink Mini Monitor 4K
+
+Model `BDLKMINIMON4K`, about USD 229.
+
+1. Form factor: low profile PCIe card, playback only (no capture). Full-height and low-profile
+   brackets are both supplied.
+1. Bus: PCIe Gen 2, 4 lanes; fits x4, x8 and x16 slots. Power 10 W.
+1. Outputs: 1 x 6G-SDI (BNC) and 1 x HDMI 2.0a.
+1. Cinema formats:
+   1. 2K DCI 23.98p, 24p and 25p (and PsF): SDI only.
+   1. 4K DCI 23.98p, 24p and 25p over SDI. Over HDMI, Blackmagic's spec sheet and some resellers
+      list it, but one reseller marks 4K DCI as SDI only: unconfirmed.
+   1. Ultra HD up to 2160p30; HD and SD.
+1. SDI video: 10-bit 4:2:2 Y'CbCr. HDMI: 8, 10 and 12-bit, 4:4:4, 4:2:2 and 4:2:0; HDR metadata
+   over HDMI. Colour spaces Rec. 601, Rec. 709, Rec. 2020.
+1. Audio: 16 channels embedded in SDI and 8 channels in HDMI, 24-bit, 48 kHz. 7.1 (8 channels)
+   fits either. Forum reports say discrete multichannel over SDI is reliable while HDMI
+   multichannel on older Mini Monitors was stereo only: try SDI first.
+1. Operating systems: macOS 14 Sonoma or later, Windows 10 and 11 (64-bit), Linux.
+1. A Mac without PCIe slots (Mac Studio, Mac mini) needs a Thunderbolt PCIe enclosure.
+
+Alternative: DeckLink 8K Pro Mini (`BDLKHCPRO8K12GMINI`), also low profile. It has 4 x 12G-SDI
+and no HDMI, does capture and playback, and outputs 4K DCI up to 60p and above. Audio is
+64 channels in 4K and 8K, 16 at 2K and below. It needs a PCIe Gen 3 x8 or x16 slot (not x4),
+draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monitor 4K is enough.
+
+## Software needed on the Mac
+
+1. Blackmagic Desktop Video (driver), from the Blackmagic support site. It installs
+   `/Library/Frameworks/DeckLinkAPI.framework`, which the player loads at run time, and a CoreAudio
+   device named "Blackmagic Audio" with 16 output channels.
+1. Nothing of Blackmagic's is linked into DCP-o-matic. Without the driver the device list in the
+   preferences holds only "None" and the player works as before.
+
+## Setting up the player
+
+1. Preferences > General > "Also show video on Blackmagic device": choose the card. The setting is
+   saved as `PlayerDeckLinkOutput` in `config.xml`.
+1. Preferences > Sound: choose "Blackmagic Audio" as the output and map the DCP's channels to
+   the card's channels, so that the audio (7.1 included) is embedded in the SDI or HDMI signal.
+1. Preferences > Sound > audio delay: the picture on the card lags the audio by the time needed to
+   decode a full-size frame. Raise the delay until picture and sound match on the card's output.
+
+## How the output works
+
+1. `src/wx/decklink_output.{h,cc}` (`DeckLinkOutput`) takes each frame the player shows, makes it
+   again at the DCP's size on its own thread and shows it with `DisplayVideoFrameSync`.
+1. The mode is the smallest one the card offers that holds the DCP's frame at exactly its frame
+   rate (`choose_decklink_mode` in `src/lib/decklink_frame.cc`): 2K DCI for 2K DCPs, 4K DCI for 4K
+   DCPs. Flat and scope frames are centred with black around them.
+1. Pixel format: 10-bit RGB (`r210`, video levels 64 to 940) when the card accepts it, otherwise
+   10-bit 4:2:2 Y'CbCr (`v210`, Rec. 709, video levels) as the Mini Monitor 4K's SDI needs.
+1. SDK: the macOS include files of the DeckLink SDK 12.0 (Boost Software License 1.0), from OBS
+   Studio commit `79dd0214a86e`, in `src/wx/decklink-sdk/`. Blackmagic's current SDK is 16.6;
+   its download needs a Blackmagic registration.
+1. Tests: `choose_decklink_mode_test`, `r210_row_bytes_test`, `pack_r210_test`,
+   `v210_row_bytes_test` and `pack_v210_test` in `test/decklink_frame_test.cc`. Their expected
+   values come from the SDK's mode table and pixel format layouts and from Rec. ITU-R BT.709.
+
+## Not yet tested
+
+1. Nothing has run with a real device: no card was available when this was written.
+1. Whether the Mini Monitor 4K accepts 10-bit RGB in 2K and 4K DCI (otherwise the Y'CbCr path is
+   used).
+1. 4K DCI over the HDMI output.
+1. The size of the picture lag, and whether it is steady enough for a fixed audio delay. If not,
+   frames should be scheduled on the card's clock (`ScheduleVideoFrame`) instead.
+1. The channel order of "Blackmagic Audio" on SDI and HDMI with a 7.1 DCP.
+
+## Sources
+
+1. Blackmagic DeckLink Mini Monitor 4K tech specs (PDF):
+   https://www.wiltronics.com.au/wp-content/uploads/downloads/decklink-mini-monitor-4k-techspecs.pdf
+1. B&H, DeckLink Mini Monitor 4K:
+   https://www.bhphotovideo.com/c/product/1281031-REG/blackmagic_design_bdlkminimon4k_decklink_mini_monitor_4k.html
+1. Visuals, DeckLink Mini Monitor 4K: https://www.visuals.co.uk/bdlkminimon4k.html
+1. Solotech, DeckLink Mini Monitor 4K:
+   https://shop.solotech.com/products/blackmagic-design-decklink-mini-monitor-4k-pci-card
+1. Blackmagic, DeckLink 8K Pro Mini:
+   https://www.blackmagicdesign.com/uk/store/record-capture-playback/decklink/W-DLK-44
+1. Blackmagic developer downloads (SDK 16.6):
+   https://www.blackmagicdesign.com/developer/products/capture-and-playback/sdk-and-software
+1. DeckLink SDK pixel formats: https://sdk-doc.blackmagicdesign.com/decklink-sdk/DeckLinkAPI/enums/bmdpixelformat.html
+1. Blackmagic forum, multichannel HDMI from Mini Monitor:
+   https://forum.blackmagicdesign.com/viewtopic.php?f=3&t=10969
+1. Blackmagic forum, DeckLink output video and audio:
+   https://forum.blackmagicdesign.com/viewtopic.php?f=3&t=133995
+1. OBS Studio DeckLink SDK licence:
+   https://raw.githubusercontent.com/obsproject/obs-studio/master/plugins/decklink/LICENSE.decklink-sdk
