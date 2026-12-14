@@ -155,6 +155,49 @@ no auxiliary power cable, no HDMI.
 1. No source confirms, for any device, the dual-link combination the CP2210 needs: 2K DCI at
    24 fps as 12-bit RGB over 1.5G dual link (SMPTE 372M).
 
+## Best picture by projector and number of SDI cables
+
+The most each projector takes on its SDI inputs, and the cheapest PCIe card and the cheapest
+Thunderbolt or USB4 device that can send it. The 2K projector is the CP2210, the 4K projector the
+CP4415-RGB. When colour and frame rate trade against each other there are two rows: the best
+colour, then the highest frame rate.
+
+| Projector and cables                  | Picture             | Sampling     | Bits | Max fps    | SDI link                           | Cheapest PCIe card (USD)       | Cheapest Thunderbolt or USB4 device (USD) |
+| ------------------------------------- | ------------------- | ------------ | ---- | ---------- | ---------------------------------- | ------------------------------ | ----------------------------------------- |
+| 2K, one SDI                           | 2048 x 1080         | Y'CbCr 4:2:2 | 10   | 24         | HD-SDI 1.5G                        | DeckLink Mini Monitor 4K (229) | UltraStudio Express Monitor 3G (179)      |
+| 2K, two SDI (dual link)               | 2048 x 1080         | RGB 4:4:4    | 12   | 24         | dual-link HD-SDI 1.5G (SMPTE 372M) | DeckLink 8K Pro Mini (789) \*  | UltraStudio 4K Extreme 3 (3,549) \*       |
+| 4K, one SDI, best colour              | 4096 x 2160         | RGB 4:4:4    | 12   | 30         | 12G                                | DeckLink 8K Pro Mini (789)     | UltraStudio 4K Mini (1,229)               |
+| 4K, one SDI, highest rate             | 4096 x 2160         | Y'CbCr 4:2:2 | 10   | 60         | 12G (see note 3)                   | DeckLink 8K Pro Mini (789)     | UltraStudio 4K Mini (1,229)               |
+| 4K, two SDI (dual link), best colour  | 4096 x 2160         | RGB 4:4:4    | 12   | 30         | dual-link 6G                       | DeckLink 8K Pro Mini (789) \*  | UltraStudio 4K Extreme 3 (3,549) \*       |
+| 4K, two SDI (dual link), highest rate | 4096 x 2160         | Y'CbCr 4:2:2 | 10   | 60         | dual-link 6G                       | DeckLink 8K Pro Mini (789) \*  | UltraStudio 4K Extreme 3 (3,549) \*       |
+| 2K 3D, two SDI (one eye per cable)    | 2048 x 1080 per eye | Y'CbCr 4:2:2 | 10   | 24 per eye | 2 x HD-SDI 1.5G                    | DeckLink 8K Pro Mini (789)     | UltraStudio 4K Mini (1,229)               |
+| 4K projector, 3D over SDI             | none                |              |      |            |                                    |                                |                                           |
+
+1. \* No Blackmagic document confirms the device sends that exact combination over dual link; the
+   player checks it with the driver and logs an error if it is refused.
+1. 2K: the CP2210 lists 2K DCI only at 24 and 48 fps, and 48 does not fit HD-SDI 1.5G on one cable
+   nor on two (12-bit 4:4:4 at 48 needs about 3.8 Gbit/s), so 24 is its maximum. On one cable
+   Table A.1 does not list 2K DCI at 10-bit 4:2:2 in 2D (see "One HD-SDI cable" above). Whether
+   the Mini Monitor 4K and the Express Monitor 3G send 2K DCI at 1.5G rather than 3G is unchecked.
+1. 4K on one cable: a 4K projector with one SDI cable exists (the CP4415-RGB, on one 12G-SDI
+   cable). 4096 x 2160 at 60 fps in 10-bit 4:2:2 needs about 10.6 Gbit/s, which is 12G; the text
+   of the guide's page 43 pairs that row with 6G (see "CP4415-RGB 2K and 4K input formats"):
+   check the printed page. The DeckLink Mini Monitor 4K (6G, 4K DCI up to 25 fps at 10-bit 4:2:2)
+   matches no 4K row of the CP4415-RGB at 24 fps.
+1. 3D: the CP2210 takes 3D as one eye per HD-SDI cable at 10-bit 4:2:2 (input `292-Dual`; its
+   manual gives no frame rate, 24 per eye is the DCP rate and HD-SDI 1.5G allows up to 30). The
+   devices must send left and right eye as two SDI streams: the DeckLink 8K Pro Mini, the
+   DeckLink 8K Pro G2, the UltraStudio 4K Mini (playback) and the UltraStudio 4K Extreme 3 list
+   2K DCI 24 in their 3D SDI standards; the Mini Monitor 4K and the Express Monitor 3G list no 3D.
+   Which UltraStudio 4K Mini connector carries which eye is not in its tech specs. The CP4415-RGB's
+   SDI formats are 2D only; it takes 3D on two HDMI cables, one per eye.
+1. What the player sends today: the DCP's own size and frame rate, one picture (no 3D), 10-bit RGB
+   or 10-bit 4:2:2 on one cable and 12-bit RGB only with the dual-link option. The 12-bit RGB on
+   one 12G cable, the higher rates and 3D are what the projectors and devices allow, not what the
+   player does.
+1. A PCIe card in a Mac without PCIe slots needs a Thunderbolt PCIe enclosure, not counted in the
+   prices.
+
 ## Software needed on the Mac
 
 1. Blackmagic Desktop Video (driver), from the Blackmagic support site. It installs
