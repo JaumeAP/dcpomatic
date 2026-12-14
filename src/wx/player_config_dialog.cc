@@ -121,10 +121,6 @@ private:
 		_decklink_output = new wxChoice(_panel, wxID_ANY);
 		table->Add(_decklink_output, wxGBPosition(r, 1));
 		++r;
-
-		_decklink_hd = new CheckBox(_panel, _("Send 1080p to the Blackmagic device (for HDMI or DVI inputs)"));
-		table->Add(_decklink_hd, wxGBPosition(r, 0), wxGBSpan(1, 2));
-		++r;
 #endif
 
 		add_label_to_sizer(table, _panel, _("Start player as"), true, wxGBPosition(r, 0));
@@ -179,7 +175,6 @@ private:
 		_atmos_server_host->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent& ev) { atmos_server_changed(); ev.Skip(); });
 #ifdef DCPOMATIC_OSX
 		_decklink_output->Bind(wxEVT_CHOICE, boost::bind(&PlayerGeneralPage::decklink_output_changed, this));
-		_decklink_hd->bind(&PlayerGeneralPage::decklink_hd_changed, this);
 #endif
 
 		setup_sensitivity();
@@ -241,7 +236,6 @@ private:
 		if (device) {
 			_decklink_output->SetSelection(std::find(devices.begin(), devices.end(), *device) - devices.begin() + 1);
 		}
-		checked_set(_decklink_hd, config->player_decklink_hd());
 #endif
 
 		setup_sensitivity();
@@ -319,12 +313,6 @@ private:
 		} else {
 			Config::instance()->set_player_decklink_output(boost::none);
 		}
-		setup_sensitivity();
-	}
-
-	void decklink_hd_changed()
-	{
-		Config::instance()->set_player_decklink_hd(_decklink_hd->get());
 	}
 #endif
 
@@ -332,9 +320,6 @@ private:
 	{
 		_http_server_port->Enable(_enable_http_server->get());
 		_atmos_server_host->Enable(_enable_atmos_server->get());
-#ifdef DCPOMATIC_OSX
-		_decklink_hd->Enable(_decklink_output->GetSelection() > 0);
-#endif
 	}
 
 	wxChoice* _player_mode = nullptr;
@@ -348,7 +333,6 @@ private:
 	wxTextCtrl* _atmos_server_host = nullptr;
 #ifdef DCPOMATIC_OSX
 	wxChoice* _decklink_output = nullptr;
-	CheckBox* _decklink_hd = nullptr;
 #endif
 };
 
