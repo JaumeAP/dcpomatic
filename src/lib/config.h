@@ -688,6 +688,13 @@ public:
 		return _player_http_server_port;
 	}
 
+	/** @return the address cinema processors reach this machine at, if the player should serve them its DCPs' Atmos
+	 *  (see AtmosServer), otherwise none.
+	 */
+	boost::optional<std::string> player_atmos_server_host() const {
+		return _player_atmos_server_host;
+	}
+
 	bool relative_paths() const {
 		return _relative_paths;
 	}
@@ -1272,6 +1279,10 @@ public:
 		maybe_set(_player_http_server_port, port);
 	}
 
+	void set_player_atmos_server_host(boost::optional<std::string> host) {
+		maybe_set(_player_atmos_server_host, host);
+	}
+
 	void set_relative_paths(bool relative) {
 		maybe_set(_relative_paths, relative);
 	}
@@ -1535,6 +1546,7 @@ private:
 	bool _add_multiple_open_text_languages_to_isdcf_name;
 	bool _enable_player_http_server;
 	int _player_http_server_port;
+	boost::optional<std::string> _player_atmos_server_host;
 	bool _relative_paths;
 	bool _layout_for_short_screen;
 

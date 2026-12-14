@@ -106,6 +106,12 @@ private:
 		table->Add(_http_server_port, wxGBPosition(r, 1));
 		++r;
 
+		_enable_atmos_server = new CheckBox(_panel, _("Serve Atmos to cinema processors, which reach this machine at"));
+		table->Add(_enable_atmos_server, wxGBPosition(r, 0), wxDefaultSpan, wxALIGN_CENTER_VERTICAL);
+		_atmos_server_host = new wxTextCtrl(_panel, wxID_ANY, wxString{}, wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
+		table->Add(_atmos_server_host, wxGBPosition(r, 1));
+		++r;
+
 		add_label_to_sizer(table, _panel, _("Start player as"), true, wxGBPosition(r, 0));
 		_player_mode = new wxChoice(_panel, wxID_ANY);
 		_player_mode->Append(_("window"));
@@ -152,6 +158,10 @@ private:
 		_enable_http_server->bind(&PlayerGeneralPage::enable_http_server_changed, this);
 		_http_server_port->SetRange(1, 32767);
 		_http_server_port->Bind(wxEVT_SPINCTRL, boost::bind(&PlayerGeneralPage::http_server_port_changed, this));
+		_enable_atmos_server->bind(&PlayerGeneralPage::atmos_server_changed, this);
+		/* Not on every key: each change restarts the server */
+		_atmos_server_host->Bind(wxEVT_TEXT_ENTER, boost::bind(&PlayerGeneralPage::atmos_server_changed, this));
+		_atmos_server_host->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent& ev) { atmos_server_changed(); ev.Skip(); });
 
 		setup_sensitivity();
 	}
@@ -191,6 +201,10 @@ private:
 
 		checked_set(_enable_http_server, config->enable_player_http_server());
 		checked_set(_http_server_port, config->player_http_server_port());
+		checked_set(_enable_atmos_server, static_cast<bool>(config->player_atmos_server_host()));
+		if (auto host = config->player_atmos_server_host()) {
+			checked_set(_atmos_server_host, *host);
+		}
 
 		setup_sensitivity();
 	}
@@ -247,9 +261,21 @@ private:
 		Config::instance()->set_player_http_server_port(_http_server_port->GetValue());
 	}
 
+	void atmos_server_changed()
+	{
+		auto const host = wx_to_std(_atmos_server_host->GetValue());
+		if (_enable_atmos_server->get() && !host.empty()) {
+			Config::instance()->set_player_atmos_server_host(host);
+		} else {
+			Config::instance()->set_player_atmos_server_host(boost::none);
+		}
+		setup_sensitivity();
+	}
+
 	void setup_sensitivity()
 	{
 		_http_server_port->Enable(_enable_http_server->get());
+		_atmos_server_host->Enable(_enable_atmos_server->get());
 	}
 
 	wxChoice* _player_mode = nullptr;
@@ -259,6 +285,8 @@ private:
 	FilePickerCtrl* _debug_log_file = nullptr;
 	CheckBox* _enable_http_server = nullptr;
 	wxSpinCtrl* _http_server_port = nullptr;
+	CheckBox* _enable_atmos_server = nullptr;
+	wxTextCtrl* _atmos_server_host = nullptr;
 };
 
 

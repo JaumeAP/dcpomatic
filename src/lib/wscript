@@ -31,6 +31,13 @@ sources = """
           atmos_metadata.cc
           atmos_mxf_decoder.cc
           atmos_reference_signal.cc
+          atmos_server.cc
+          acs_messages.cc
+          aux_timeline.cc
+          auxdata_http_server.cc
+          auxdata_request.cc
+          auxdata_server.cc
+          dcs_server.cc
           audio_analyser.cc
           audio_analysis.cc
           audio_buffers.cc
