@@ -2,9 +2,10 @@
 
 The player can also show its video on the SDI or HDMI output of a Blackmagic DeckLink or
 UltraStudio device (fork PRs #56 and the 10-bit Y'CbCr follow-up). This note records the chosen
-card, how the output works and what is still untested. It covers only three connections: one
-HDMI cable, one SDI cable or two SDI cables (dual link). Other connections (DVI, DisplayPort),
-quad link and formats that need more than these are left out. Gathered on 2026-12-14; check the
+card, how the output works and what is still untested. It covers only these connections: one
+SDI cable, two SDI cables (dual link), and one or two HDMI or DVI cables (DVI is HDMI's
+equivalent). Other connections (DisplayPort), quad link and formats that need more than these
+are left out. Gathered on 2026-12-14; check the
 vendor pages again before buying.
 
 ## Chosen card: DeckLink Mini Monitor 4K
@@ -132,7 +133,8 @@ From the CP2210 User Manual 020-100410-08 Rev. 1 (05-2014), appendix A.
 1. Lamps (nominal brightness): 1.4 kW CXL-14M 4,750 lm; 1.8 kW CDXL-18SD 10,215 lm; 2.0 kW
    CDXL-20SD 11,350 lm. Contrast 2000:1 full frame on/off, 450:1 ANSI.
 1. Cinema inputs: 2 x HD-SDI (SMPTE 292M, BNC), A and B, usable together as dual link
-   (SMPTE 372M). It has no HDMI input.
+   (SMPTE 372M). DVI-D A and B are for alternative content only and cannot be used as a dual-link
+   pair. It has no HDMI input.
 1. One HD-SDI cable: all formats at 10-bit 4:2:2 Y'CbCr or lower (1920 x 1080, 1280 x 720 and
    SD). DCI 2048 x 1080 at 24 and 48 is listed only at 12-bit 4:4:4 XYZ (SMPTE 428-9).
 1. Dual link (both cables): all the formats in 4:4:4 Y'CbCr or RGB at 10 or 12 bits, 2048 x 1080
@@ -206,6 +208,48 @@ The manual has no table of its own for dual link; its notes say:
 | 1920 x 1080 progressive at 47.96 or 48 fps | 4:2:2 Y'CbCr        | 10 or 12           |
 | 3D (one eye per cable)                     | 4:2:2 Y'CbCr        | 10                 |
 
+#### DVI-D, for alternative content (Tables A.2 and A.3)
+
+The CP2210 has no HDMI input; its two DVI-D inputs take the same picture signal. All formats are
+4:4:4 RGB.
+
+One DVI-D link (Table A.2):
+
+| Resolution  | Bits per component | Vertical rate (Hz) |
+| ----------- | ------------------ | ------------------ |
+| 640 x 480   | 8                  | 59.94 / 60         |
+| 1280 x 720  | 8                  | 59.94 / 60         |
+| 1920 x 1080 | 8                  | 59.94 / 60         |
+| 720 x 480   | 8                  | 59.94 / 60         |
+| 1280 x 720  | 8                  | 50                 |
+| 1920 x 1080 | 8                  | 50                 |
+| 1440 x 480  | 8                  | 59.94 / 60         |
+| 1920 x 1080 | 8                  | 59.94 / 60         |
+| 1440 x 576  | 8                  | 50                 |
+| 1920 x 1080 | 8                  | 23.98 / 24         |
+| 1920 x 1080 | 8                  | 25                 |
+| 1920 x 1080 | 8                  | 29.97 / 30         |
+| 720 x 480   | 8                  | 119.88 / 120       |
+
+Two DVI-D links, twin link (Table A.3). Section 4 of the same manual says using the two DVI ports
+as a dual-link or twin-link pair is not supported: the two statements contradict each other.
+
+| Resolution  | Bits per component | Vertical rate (Hz) |
+| ----------- | ------------------ | ------------------ |
+| 640 x 480   | 10                 | 59.94 / 60         |
+| 1280 x 720  | 10                 | 59.94 / 60         |
+| 1920 x 1080 | 10                 | 59.94 / 60         |
+| 1280 x 720  | 10                 | 50                 |
+| 1920 x 1080 | 10                 | 50                 |
+| 1920 x 1080 | 10                 | 59.94 / 60         |
+| 1440 x 576  | 10                 | 50                 |
+| 1920 x 1080 | 10                 | 50                 |
+| 1920 x 1080 | 10                 | 23.98 / 24         |
+| 1920 x 1080 | 10                 | 29.97 / 30         |
+| 720 x 480   | 10                 | 119.88 / 120       |
+
+The repeated rows are as the manual prints them.
+
 With the Mini Monitor 4K (one SDI output, no dual link) into HD-SDI A:
 
 1. The player always sends the DCP's own size, 2K DCI (2048 x 1080 at 24) for a 2K DCP, as 10-bit
@@ -218,7 +262,7 @@ With the Mini Monitor 4K (one SDI output, no dual link) into HD-SDI A:
    cables.
 1. DCP-o-matic always hands the output RGB; the player converts it to 10-bit 4:2:2 Rec. 709
    Y'CbCr itself when the card takes no RGB in the mode, as the Mini Monitor 4K's SDI.
-1. The player sends no 1080p: any conversion for an HDMI input is left to the card. The
+1. The player sends no 1080p: any conversion for an HDMI or DVI input is left to the card. The
    SDK 12.0's output conversions (`BMDVideoOutputConversionMode`) are HD to SD, 720p to and from
    1080 and SD to HD only, with no 2K DCI to 1080p, and the Mini Monitor 4K outputs 2K DCI on SDI
    only: whether its HDMI carries a picture in that mode is untested.
@@ -258,16 +302,79 @@ post-production and screening rooms. No current 4K xenon model was found (no CP4
    1. 4 x 12G-SDI, 75 ohm Micro-BNC, multi-rate: SMPTE ST 259 (270 Mb/s), ST 292-1 (1.5 Gb/s),
       ST 424 (3 Gb/s), ST 2081-1 (6 Gb/s) and 12G.
    1. Single link: 12G, 6G, 3G and HD/SD-SDI. 4K single-link formats include 3840 x 2160 and
-      4096 x 2160 at 24, 25 and 30 fps, Y'CbCr or RGB 4:4:4, 8 or 10 bits per component.
-   1. Dual link: 6G, 3G and HD-SDI. Both the UltraStudio 4K Extreme 3 and the DeckLink 8K Pro G2
+      4096 x 2160 at 24, 25 and 30 fps, Y'CbCr or RGB 4:4:4, 10 or 12 bits per component (table
+      below).
+   1. Dual link: the guide's summary says 6G, 3G and HD-SDI, but its format table lists only
+      dual-link 3G and 6G formats. Both the UltraStudio 4K Extreme 3 and the DeckLink 8K Pro G2
       have dual-link outputs.
    1. Also 2 x HDMI 2.0.
    1. Its 4096 x 2160 panel fits these connections: 4K DCI at 24 fps goes on one 12G-SDI cable or
       on two cables in dual link.
 1. Power 1295 W at maximum DCI brightness; input A 200-240 VAC 10 A, UPS input B 100-240 VAC;
    liquid cooling. 944 x 711 x 525 mm without lens, up to 108 kg installed.
-1. Not checked: whether its dual-link SDI takes 12 bits per component, and the full dual-link
-   format table (the installation guides have it).
+
+### CP4415-RGB 2K and 4K input formats (installation guide 020-103766-02, pages 40 to 45)
+
+From the CineLife+ 4K-RGB Installation and Setup Guide (CP4415-RGB, CP4420-RGB, CP4430-RGB),
+Rev. 1 (05-2023). Fractional 1/1.001 rates, 1920 x 1080 and 3840 x 2160 are also supported in
+each table. "4:4:4(4)" and "4:2:2(4)" are the manual's notation for an optional alpha channel.
+
+One SDI cable (single-link 2D):
+
+| Picture     | Rate (fps) | Sampling               | Bits | SDI rate and standard                   |
+| ----------- | ---------- | ---------------------- | ---- | --------------------------------------- |
+| 2048 x 1080 | 24, 25, 30 | Y'CbCr 4:2:2           | 10   | 1.5 Gb/s, ST 292-1                      |
+| 2048 x 1080 | 48, 50, 60 | Y'CbCr 4:2:2           | 10   | 3 Gb/s, ST 425-1 level A                |
+| 2048 x 1080 | 24, 25, 30 | Y'CbCr or RGB 4:4:4(4) | 12   | 3 Gb/s, ST 425-1 level A                |
+| 2048 x 1080 | 24, 25, 30 | Y'CbCr 4:2:2(4)        | 12   | 3 Gb/s, ST 425-1 level A                |
+| 2048 x 1080 | 48, 50, 60 | Y'CbCr or RGB 4:4:4(4) | 10   | 6 Gb/s, ST 2081-10 mode 2 structure II  |
+| 2048 x 1080 | 48, 50, 60 | Y'CbCr or RGB 4:4:4    | 12   | 6 Gb/s, ST 2081-10 mode 2 structure III |
+| 4096 x 2160 | 48, 50, 60 | Y'CbCr 4:2:2           | 10   | 6 Gb/s, ST 2081-10 mode 1 structure 1   |
+| 4096 x 2160 | 24, 25, 30 | Y'CbCr or RGB 4:4:4(4) | 10   | 12 Gb/s, ST 2082-10 mode 1 structure 2  |
+| 4096 x 2160 | 24, 25, 30 | Y'CbCr or RGB 4:4:4    | 12   | 12 Gb/s, ST 2082-10 mode 1 structure 3  |
+| 4096 x 2160 | 24, 25, 30 | Y'CbCr 4:2:2(4)        | 12   | 12 Gb/s, ST 2082-10 mode 1 structure 4  |
+
+Page 43's rows and their bit depths and SDI rates come apart in the text extraction; they are
+paired here in the order the page prints them (seven rows, seven notes). Check against the
+printed page.
+
+Two SDI cables (dual-link 2D). Dual link is a fixed configuration: SDI 1 and SDI 2 are links 1
+and 2 of input 1, SDI 3 and SDI 4 links 1 and 2 of input 2.
+
+| Picture     | Rate (fps) | Sampling               | Bits | SDI rate and standard                            |
+| ----------- | ---------- | ---------------------- | ---- | ------------------------------------------------ |
+| 2048 x 1080 | 48, 50, 60 | Y'CbCr or RGB 4:4:4(4) | 10   | dual-link 3 Gb/s, ST 425-3 level A structure II  |
+| 2048 x 1080 | 48, 50, 60 | Y'CbCr or RGB 4:4:4    | 12   | dual-link 3 Gb/s, ST 425-3 level A structure III |
+| 2048 x 1080 | 48, 50, 60 | Y'CbCr 4:2:2           | 12   | dual-link 3 Gb/s, ST 425-3 level A structure IV  |
+| 2048 x 1080 | 48, 50, 60 | Y'CbCr 4:2:2:4         | 12   | dual-link 3 Gb/s, ST 425-3 level A structure IV  |
+| 4096 x 2160 | 48, 50, 60 | Y'CbCr 4:2:2           | 10   | dual-link 6 Gb/s, ST 2081-11 mode 1              |
+| 4096 x 2160 | 24, 25, 30 | Y'CbCr or RGB 4:4:4(4) | 10   | dual-link 6 Gb/s, ST 2081-11 mode 1              |
+| 4096 x 2160 | 24, 25, 30 | Y'CbCr or RGB 4:4:4    | 12   | dual-link 6 Gb/s, ST 2081-11 mode 1              |
+| 4096 x 2160 | 24, 25, 30 | Y'CbCr 4:2:2           | 12   | dual-link 6 Gb/s, ST 2081-11 mode 1              |
+| 4096 x 2160 | 24, 25, 30 | Y'CbCr 4:2:2:4         | 12   | dual-link 6 Gb/s, ST 2081-11 mode 1              |
+
+One HDMI 2.0 cable (single-input 2D):
+
+| Picture     | Rate (fps)              | Sampling                          | Bits      |
+| ----------- | ----------------------- | --------------------------------- | --------- |
+| 2048 x 1080 | 24, 25, 30, 50, 60, 120 | Y'CbCr or RGB 4:4:4; Y'CbCr 4:2:2 | 8, 10, 12 |
+| 4096 x 2160 | 24, 25, 30              | Y'CbCr or RGB 4:4:4; Y'CbCr 4:2:2 | 8, 10, 12 |
+| 4096 x 2160 | 50, 60                  | Y'CbCr or RGB 4:4:4               | 8         |
+| 4096 x 2160 | 50, 60                  | Y'CbCr 4:2:2                      | 8, 10, 12 |
+
+Two HDMI cables are for 3D only (HDMI input 1 the left eye, input 2 the right), with the same
+2K and 4K rates per eye. The projector has no DVI input.
+
+What this means for the player:
+
+1. 2K DCI at 24 fps has no dual-link format on this projector: dual link starts at 48 fps in 2K.
+   A 2K DCP at 24 fps goes on one cable: 12-bit RGB 4:4:4 on one 3G-SDI cable, or 10-bit 4:2:2
+   Y'CbCr on HD-SDI. The table lists no 10-bit RGB at 2K 24 on SDI, which is what the player's
+   single-link output sends when the card takes RGB; whether the projector takes it is
+   unchecked. The player's dual-link option is for the CP2210, not for this projector at 2K 24.
+1. 4K DCI at 24 fps takes 12-bit RGB 4:4:4 on two cables (dual-link 6G) or on one 12G-SDI cable.
+1. Not checked: whether the projector takes full-range RGB, which the player's 12-bit output
+   sends.
 
 ## Not yet tested
 
@@ -307,6 +414,8 @@ post-production and screening rooms. No current 4K xenon model was found (no CP4
    https://www.christiedigital.com/globalassets/resources/public/christie-cp4415-rgb-data-sheet.pdf
 1. Christie installation guide 020-103766-02 (CP4415-RGB, CP4420-RGB, CP4430-RGB):
    https://www.christiedigital.com/globalassets/resources/public/020-103766-02-christie-lit-guid-set-cp4415-20-30-rgb.pdf
+1. Christie installation guide 020-103773-04 (CP4415-RGB and CP4420-RGB Gen2):
+   https://www.christiedigital.com/globalassets/resources/public/020-103773-04-christie-lit-guid-set-cp4415-20-rgb.pdf
 1. Christie CineLife+ Series: https://www.christiedigital.com/products/cinema/projection/cinelife-plus-series/
 1. Christie CP2210 User Manual 020-100410-08:
    https://www.projectorcentral.com/pdf/projector_manual_7847.pdf
