@@ -51,6 +51,24 @@ for a Mac without PCIe slots. Price not checked.
    4K. No dual link.
 1. Not to be confused with the newer UltraStudio Express Monitor 3G (USB4 / Thunderbolt 4).
 
+## Thunderbolt device for one SDI cable up to 4K DCI: UltraStudio 4K Mini
+
+USD 1,229 on Blackmagic's store. Like the UltraStudio Monitor 3G for one SDI cable, and also
+4K DCI on one 12G-SDI cable (for a 4K projector such as the CP4415-RGB).
+
+1. Computer interface: Thunderbolt 3, with 45 W host charging.
+1. SDI outputs: 2 x program out, 1 x loop out; rates 270 Mb, 1.5G, 3G, 6G, 12G.
+1. SDI compliance: SMPTE 259M, 274M, 296M, 424M, 425M level A and B, 2036-1, 2048-1, 2081-10,
+   2082-10, ST 2108-1. Its tech specs mention neither dual link nor SMPTE 372M: treat it as a
+   one-cable device.
+1. 2K DCI: 23.98, 24, 25, 29.97, 30, 50, 59.94 and 60 fps, and PsF (no 48 fps). 4K DCI: 23.98 to
+   60 fps.
+1. Colour: "8, 10, 12-bit RGB 4:4:4 in 2D modes up to 4Kp30 DCI and 8, 10-bit YUV 4:2:2 in all 2D
+   modes".
+1. Operating systems: macOS 15 Sequoia or later, Windows 10 and 11, Linux.
+1. Into the CP2210's HD-SDI A: 2K DCI at 24 fps as 10-bit 4:2:2 Y'CbCr. Into the CP4415-RGB:
+   4K DCI at 24 fps as 12-bit RGB 4:4:4 on one 12G-SDI cable.
+
 ## Thunderbolt device for dual link: UltraStudio 4K Extreme 3
 
 Model `BDLKULSR4KEXTR3`, USD 3,549 on Blackmagic's store. The Mini Monitor 4K has one SDI output
@@ -420,6 +438,8 @@ What this means for the player:
 1. Blackmagic, UltraStudio Monitor 3G tech specs (PDF):
    https://amiaconference.net/wp-content/uploads/2020/11/Blackmagic-UltraStudio-Monitor-3G.pdf
 1. CVP, UltraStudio Monitor 3G: https://cvp.com/product/blackmagic-bmd-bdlkulsdmbrec3g-ultrastudio-monitor
+1. Blackmagic, UltraStudio 4K Mini tech specs:
+   https://www.blackmagicdesign.com/products/ultrastudio/techspecs/W-DLUS-11
 1. Blackmagic, UltraStudio 4K Extreme 3 tech specs:
    https://www.blackmagicdesign.com/products/ultrastudio/techspecs/W-DLUS-09
 1. Markertek, UltraStudio 4K Extreme 3 data sheet:
