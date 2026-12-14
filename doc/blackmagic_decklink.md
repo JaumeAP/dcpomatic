@@ -144,14 +144,14 @@ no auxiliary power cable, no HDMI.
 
 ## Device comparison
 
-| Device                         | Connection                              | SDI outputs                   | Dual link             | 2K DCI 24 | 4K DCI       | SDI colour                                      | Price (USD) |
-| ------------------------------ | --------------------------------------- | ----------------------------- | --------------------- | --------- | ------------ | ----------------------------------------------- | ----------- |
-| DeckLink Mini Monitor 4K       | PCIe Gen 2 x4                           | 1 x 6G                        | No                    | Yes       | 23.98 to 25  | 10-bit 4:2:2 Y'CbCr                             | 229         |
-| UltraStudio Express Monitor 3G | USB4 / Thunderbolt 4 (USB-C 40 Gbps)    | 1 x 3G                        | No                    | Yes       | No           | 12-bit RGB up to 1080p30; 10-bit 4:2:2 in all   | 179         |
-| UltraStudio 4K Mini            | Thunderbolt 3                           | 2 x program and 1 x loop, 12G | Not in its tech specs | Yes       | 23.98 to 60  | 12-bit RGB up to 4Kp30 DCI; 10-bit 4:2:2 in all | 1,229       |
-| DeckLink 8K Pro Mini           | PCIe Gen 3 x8, low profile              | 4 x 12G (Micro BNC)           | Yes                   | Yes       | 23.98 to 120 | 12-bit RGB up to 8Kp30 DCI; 10-bit 4:2:2 in all | 789         |
-| DeckLink 8K Pro G2             | PCIe Gen 3 x8, 2 slots, auxiliary power | 4 x 12G                       | Yes                   | Yes       | 23.98 to 120 | 12-bit RGB up to 8Kp30 DCI; 10-bit 4:2:2 in all | 855         |
-| UltraStudio 4K Extreme 3       | Thunderbolt 3 or PCIe Gen 2 x4          | 2 x 12G and 2 x 6G            | Yes                   | Yes       | 23.98 to 60  | 12-bit RGB up to 2160p30; 10-bit 4:2:2 in all   | 3,549       |
+| Device                         | Connection                              | SDI outputs                   | Dual link             | 2K DCI 24 | 4K DCI    | SDI colour                                      | Price (USD) |
+| ------------------------------ | --------------------------------------- | ----------------------------- | --------------------- | --------- | --------- | ----------------------------------------------- | ----------- |
+| DeckLink Mini Monitor 4K       | PCIe Gen 2 x4                           | 1 x 6G                        | No                    | Yes       | 24, 25    | 10-bit 4:2:2 Y'CbCr                             | 229         |
+| UltraStudio Express Monitor 3G | USB4 / Thunderbolt 4 (USB-C 40 Gbps)    | 1 x 3G                        | No                    | Yes       | No        | 12-bit RGB up to 1080p30; 10-bit 4:2:2 in all   | 179         |
+| UltraStudio 4K Mini            | Thunderbolt 3                           | 2 x program and 1 x loop, 12G | Not in its tech specs | Yes       | 24 to 60  | 12-bit RGB up to 4Kp30 DCI; 10-bit 4:2:2 in all | 1,229       |
+| DeckLink 8K Pro Mini           | PCIe Gen 3 x8, low profile              | 4 x 12G (Micro BNC)           | Yes                   | Yes       | 24 to 120 | 12-bit RGB up to 8Kp30 DCI; 10-bit 4:2:2 in all | 789         |
+| DeckLink 8K Pro G2             | PCIe Gen 3 x8, 2 slots, auxiliary power | 4 x 12G                       | Yes                   | Yes       | 24 to 120 | 12-bit RGB up to 8Kp30 DCI; 10-bit 4:2:2 in all | 855         |
+| UltraStudio 4K Extreme 3       | Thunderbolt 3 or PCIe Gen 2 x4          | 2 x 12G and 2 x 6G            | Yes                   | Yes       | 24 to 60  | 12-bit RGB up to 2160p30; 10-bit 4:2:2 in all   | 3,549       |
 
 1. 2K DCI at 48 fps: only the DeckLink 8K Pro G2, the DeckLink 8K Pro Mini and the UltraStudio
    4K Extreme 3 list it.
