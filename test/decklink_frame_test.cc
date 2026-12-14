@@ -49,6 +49,32 @@ BOOST_AUTO_TEST_CASE(choose_decklink_mode_test)
 }
 
 
+BOOST_AUTO_TEST_CASE(decklink_picture_size_test)
+{
+	auto check = [](dcp::Size dcp_size, bool hd, int width, int height) {
+		auto const size = decklink_picture_size(dcp_size, hd);
+		BOOST_CHECK_EQUAL(size.width, width);
+		BOOST_CHECK_EQUAL(size.height, height);
+	};
+
+	/* The DCP's own size unless HD is forced */
+	check({ 1998, 1080 }, false, 1998, 1080);
+	check({ 3996, 2160 }, false, 3996, 2160);
+
+	/* Fitted within 1920x1080: flat 1998/1080 * 1920 is 1037.8, scope 858/2048 * 1920 is 804.4,
+	 * full container 1080/2048 * 1920 is 1012.5, each made even
+	 */
+	check({ 1998, 1080 }, true, 1920, 1038);
+	check({ 3996, 2160 }, true, 1920, 1038);
+	check({ 2048, 858 }, true, 1920, 804);
+	check({ 2048, 1080 }, true, 1920, 1012);
+	check({ 1920, 1080 }, true, 1920, 1080);
+
+	/* And the mode chosen for such a picture is HD, not 2K DCI */
+	BOOST_CHECK_EQUAL(choose_decklink_mode(modes, decklink_picture_size({ 1998, 1080 }, true), 24)->id, 0x48703234U);
+}
+
+
 BOOST_AUTO_TEST_CASE(r210_row_bytes_test)
 {
 	/* From the DeckLink SDK manual's 'r210' row formula: ((width + 63) / 64) * 256 */

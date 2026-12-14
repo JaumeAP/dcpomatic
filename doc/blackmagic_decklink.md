@@ -43,6 +43,10 @@ draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monit
 
 1. Preferences > General > "Also show video on Blackmagic device": choose the card. The setting is
    saved as `PlayerDeckLinkOutput` in `config.xml`.
+1. "Send 1080p to the Blackmagic device (for HDMI or DVI inputs)": when ticked, the DCP is scaled to
+   fit within 1920 x 1080 (flat 1920 x 1038, scope 1920 x 804) and sent in the card's HD 1080p
+   mode at the DCP's frame rate, for inputs that take no DCI formats (an HDMI or DVI input; the
+   CP2210's DVI-D through an HDMI to DVI adapter). Saved as `PlayerDeckLinkHD`.
 1. Preferences > Sound: choose "Blackmagic Audio" as the output and map the DCP's channels to
    the card's channels, so that the audio (7.1 included) is embedded in the SDI or HDMI signal.
 1. Preferences > Sound > audio delay: the picture on the card lags the audio by the time needed to
@@ -193,9 +197,14 @@ With the Mini Monitor 4K (one SDI output, no dual link) into HD-SDI A:
 
 1. The player sends 2K DCI (2048 x 1080 at 24) as 10-bit 4:2:2 Y'CbCr. Table A.1 does not list
    that format for one cable in 2D, but the 3D channels carry 2K pictures at 10-bit 4:2:2 on each
-   cable: only a test on the projector can tell whether a 2D channel accepts it.
-1. 1920 x 1080 at 24, 10-bit 4:2:2 Y'CbCr, is listed and would work; the player would then have to
-   scale a 1998-wide frame to 1920 (not implemented).
+   cable, and the CP2210 has been reported to take 2048 x 1080 on one SDI cable.
+1. On one HD-SDI cable (SMPTE 292M, 1.485 Gbit/s) 2048 x 1080 at 24 can only be 4:2:2: at 10 bits
+   4:2:2 it needs about 1.06 Gbit/s, while 4:4:4 needs about 1.59 Gbit/s at 10 bits and about
+   1.91 Gbit/s at 12 bits. The manual's 12-bit 4:4:4 XYZ for DCI formats therefore needs both
+   cables.
+1. DCP-o-matic always hands the output RGB; the player converts it to 10-bit 4:2:2 Rec. 709
+   Y'CbCr itself when the card takes no RGB in the mode, as the Mini Monitor 4K's SDI.
+1. 1920 x 1080 at 24, 10-bit 4:2:2 Y'CbCr, is listed and works with the "Send 1080p" option.
 1. Native 2K DCI at 12-bit 4:4:4 needs a card with dual-link HD-SDI output (SMPTE 372M), which the
    Mini Monitor 4K is not.
 

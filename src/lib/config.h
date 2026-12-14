@@ -702,6 +702,13 @@ public:
 		return _player_decklink_output;
 	}
 
+	/** @return true if the Blackmagic DeckLink output should always be 1920x1080 (for HDMI or DVI inputs that
+	 *  take no DCI formats), false to use the DCP's own size.
+	 */
+	bool player_decklink_hd() const {
+		return _player_decklink_hd;
+	}
+
 	bool relative_paths() const {
 		return _relative_paths;
 	}
@@ -1294,6 +1301,10 @@ public:
 		maybe_set(_player_decklink_output, device);
 	}
 
+	void set_player_decklink_hd(bool hd) {
+		maybe_set(_player_decklink_hd, hd);
+	}
+
 	void set_relative_paths(bool relative) {
 		maybe_set(_relative_paths, relative);
 	}
@@ -1559,6 +1570,7 @@ private:
 	int _player_http_server_port;
 	boost::optional<std::string> _player_atmos_server_host;
 	boost::optional<std::string> _player_decklink_output;
+	bool _player_decklink_hd;
 	bool _relative_paths;
 	bool _layout_for_short_screen;
 

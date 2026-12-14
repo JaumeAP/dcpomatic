@@ -48,6 +48,11 @@ struct DeckLinkMode
 };
 
 
+/** @return the size to send a DCP of size dcp_size at: its own, or if hd it scaled to fit within 1920x1080
+ *  with even width and height.
+ */
+dcp::Size decklink_picture_size(dcp::Size dcp_size, bool hd);
+
 /** @return the smallest of modes that holds a frame of size and runs at exactly frame_rate frames per second, if any */
 boost::optional<DeckLinkMode> choose_decklink_mode(std::vector<DeckLinkMode> const& modes, dcp::Size size, int frame_rate);
 
