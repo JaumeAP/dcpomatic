@@ -22,12 +22,26 @@
 #include "dcpomatic_assert.h"
 #include "decklink_frame.h"
 #include "image.h"
+#include "util.h"
 #include <algorithm>
 #include <cmath>
 
 
 using std::vector;
 using boost::optional;
+
+
+dcp::Size
+decklink_picture_size(dcp::Size dcp_size, bool hd)
+{
+	if (!hd) {
+		return dcp_size;
+	}
+
+	auto const size = fit_ratio_within(dcp_size.ratio(), dcp::Size(1920, 1080));
+	/* Even sizes, as the player uses, so that subsampled sources leave no gaps */
+	return dcp::Size(size.width & ~1, size.height & ~1);
+}
 
 
 optional<DeckLinkMode>

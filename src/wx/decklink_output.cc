@@ -93,7 +93,8 @@ DeckLinkOutput::devices()
 }
 
 
-DeckLinkOutput::DeckLinkOutput(string const& device)
+DeckLinkOutput::DeckLinkOutput(string const& device, bool hd)
+	: _hd(hd)
 {
 	_output = find_output([&device](string const& name) { return name == device; });
 	if (!_output) {
@@ -230,9 +231,9 @@ DeckLinkOutput::set_mode(dcp::Size size, int frame_rate)
 void
 DeckLinkOutput::display(shared_ptr<const PlayerVideo> video, shared_ptr<const Film> film)
 {
-	/* The player's frames are sized for its window: make this one again at the DCP's size */
+	/* The player's frames are sized for its window: make this one again at the DCP's size, or at HD */
 	auto full = video->shallow_copy();
-	auto const size = film->frame_size();
+	auto const size = decklink_picture_size(film->frame_size(), _hd);
 	if (!full->reset_metadata(film, size) || !set_mode(size, film->video_frame_rate())) {
 		return;
 	}

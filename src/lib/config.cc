@@ -217,6 +217,7 @@ Config::set_defaults()
 	_player_http_server_port = 8080;
 	_player_atmos_server_host = boost::none;
 	_player_decklink_output = boost::none;
+	_player_decklink_hd = false;
 	_relative_paths = false;
 	_layout_for_short_screen = false;
 
@@ -744,6 +745,7 @@ try
 	_player_http_server_port = f.optional_number_child<int>("PlayerHTTPServerPort").get_value_or(8080);
 	_player_atmos_server_host = f.optional_string_child("PlayerAtmosServerHost");
 	_player_decklink_output = f.optional_string_child("PlayerDeckLinkOutput");
+	_player_decklink_hd = f.optional_bool_child("PlayerDeckLinkHD").get_value_or(false);
 	_relative_paths = f.optional_bool_child("RelativePaths").get_value_or(false);
 	_layout_for_short_screen = f.optional_bool_child("LayoutForShortScreen").get_value_or(false);
 
@@ -1248,6 +1250,10 @@ Config::write_config() const
 		 * its video on; absent otherwise.
 		 */
 		cxml::add_text_child(root, "PlayerDeckLinkOutput", *_player_decklink_output);
+	}
+	if (_player_decklink_hd) {
+		/* [XML] PlayerDeckLinkHD 1 if the Blackmagic DeckLink output should always be 1920x1080; absent otherwise. */
+		cxml::add_text_child(root, "PlayerDeckLinkHD", "1");
 	}
 	/* [XML] RelativePaths 1 to write relative paths to project metadata files, 0 to use absolute paths */
 	cxml::add_text_child(root, "RelativePaths", _relative_paths ? "1" : "0");
