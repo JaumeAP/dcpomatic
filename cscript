@@ -422,6 +422,7 @@ def build_with_gail(target):
         ('ubuntu', '26.04'),
         ('debian', '13'),
         ('fedora', '44'),
+        ('fedora', '45'),
         ('rocky', '10'),
         ('rocky', '9'),
     )
