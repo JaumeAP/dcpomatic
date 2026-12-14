@@ -31,6 +31,30 @@ and no HDMI, does capture and playback, and outputs 4K DCI up to 60p and above. 
 64 channels in 4K and 8K, 16 at 2K and below. It needs a PCIe Gen 3 x8 or x16 slot (not x4),
 draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monitor 4K is enough.
 
+## Thunderbolt device for dual link: UltraStudio 4K Extreme 3
+
+Model `BDLKULSR4KEXTR3`, USD 3,549 on Blackmagic's store. The Mini Monitor 4K has one SDI output
+and cannot feed the player's dual-link option; this is the Thunderbolt device with more than one.
+
+1. Form factor: 2 rack unit box, capture and playback. Two built-in AC power supplies (IEC C14,
+   100-240 V).
+1. Computer interface: Thunderbolt 3, or PCIe Gen 2 x4 (Mac and Windows). No PCIe slot is needed
+   on the Mac.
+1. SDI outputs: 2 x 12G-SDI and 2 x 6G-SDI, "Supports single/dual/quad link 4:2:2/4:4:4".
+   SDI rates 270 Mb, 1.5G, 3G, 6G, 12G: it includes the 1.5G HD-SDI that the CP2210 takes.
+1. SDI compliance includes SMPTE 292M and SMPTE 372M (HD dual link).
+1. Colour: "8, 10, 12-bit RGB 4:4:4 up to 2160p30 and 8, 10-bit YUV 4:2:2 in all standards".
+1. Cinema formats: 2K DCI and 4K DCI at 23.98, 24, 25, 29.97, 30, 47.95, 48, 50, 59.94 and
+   60 fps.
+1. Also: HDMI 2.0 output, 16 channels of embedded SDI audio.
+1. Operating systems: macOS 15 Sequoia or later, Windows 10 and 11, Linux.
+1. Not confirmed by any Blackmagic document: 2K DCI 24p as 12-bit RGB 4:4:4 over 1.5G dual link
+   (SMPTE 372M) as one combination, and which connectors carry links A and B. A reseller sheet says
+   that with dual link 6G on SDI A and B, SDI C and D output down-converted HD. Blackmagic's
+   Desktop Video manual (page 21) names dual link only "for 3G, 6G or 12G-SDI output". The player
+   checks the combination with the driver (`DoesSupportVideoMode` with the dual-link flag) and
+   logs an error if it is refused.
+
 ## Software needed on the Mac
 
 1. Blackmagic Desktop Video (driver), from the Blackmagic support site. It installs
@@ -261,6 +285,12 @@ Formats both ends share on one cable, best first:
    https://shop.solotech.com/products/blackmagic-design-decklink-mini-monitor-4k-pci-card
 1. Blackmagic, DeckLink 8K Pro Mini:
    https://www.blackmagicdesign.com/uk/store/record-capture-playback/decklink/W-DLK-44
+1. Blackmagic, UltraStudio 4K Extreme 3 tech specs:
+   https://www.blackmagicdesign.com/products/ultrastudio/techspecs/W-DLUS-09
+1. Markertek, UltraStudio 4K Extreme 3 data sheet:
+   https://www.markertek.com/Attachments/Specifications/Blackmagic/BMD-ULSR4KEX3-Data.pdf
+1. Blackmagic Desktop Video manual:
+   https://documents.blackmagicdesign.com/UserManuals/DesktopVideoManual.pdf
 1. Christie CP2210 User Manual 020-100410-08:
    https://www.projectorcentral.com/pdf/projector_manual_7847.pdf
 1. Christie CP2210 Service Manual 020-100556-04:
