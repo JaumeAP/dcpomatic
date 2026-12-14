@@ -59,6 +59,14 @@ int r210_row_bytes(int width);
  */
 void pack_r210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes);
 
+/** @return the bytes in one row of a 12-bit RGB ('R12L') frame width pixels wide */
+int r12l_row_bytes(int width);
+
+/** Write image, which must be AV_PIX_FMT_RGB48LE and no bigger than frame, to out as a little-endian 12-bit RGB
+ *  ('R12L') frame of size frame with full range (0 to 4095), centred, with black around it.
+ */
+void pack_r12l(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes);
+
 /** @return the bytes in one row of a 10-bit 4:2:2 Y'CbCr ('v210') frame width pixels wide */
 int v210_row_bytes(int width);
 

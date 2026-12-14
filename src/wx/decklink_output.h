@@ -51,9 +51,10 @@ class DeckLinkOutput
 {
 public:
 	/** @param device Display name of the device, as devices() gives it.
-	 *  Throws std::runtime_error if the driver is not installed or the device is not there.
+	 *  @param dual_link true to send 12-bit RGB over two SDI cables (SMPTE 372), false for one link.
+	 *  Throws std::runtime_error if the driver is not installed, the device is not there or it cannot do dual link.
 	 */
-	explicit DeckLinkOutput(std::string const& device);
+	DeckLinkOutput(std::string const& device, bool dual_link);
 	~DeckLinkOutput();
 
 	DeckLinkOutput(DeckLinkOutput const&) = delete;
@@ -71,10 +72,13 @@ private:
 	bool set_mode(dcp::Size size, int frame_rate);
 
 	IDeckLinkOutput* _output = nullptr;
+	bool _dual_link;
 
 	/** The size of the device's current mode, if its output is enabled */
 	boost::optional<dcp::Size> _mode_size;
-	/** The BMDPixelFormat of the current mode: 10-bit RGB or, if the device cannot take that, 10-bit Y'CbCr */
+	/** The BMDPixelFormat of the current mode: 12-bit RGB on dual link; otherwise 10-bit RGB or,
+	 *  if the device cannot take that, 10-bit Y'CbCr
+	 */
 	uint32_t _pixel_format = 0;
 	/** The frame size and rate that the current mode, or the last attempt to find one, was for */
 	boost::optional<std::pair<dcp::Size, int>> _mode_for;

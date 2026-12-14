@@ -43,6 +43,10 @@ draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monit
 
 1. Preferences > General > "Also show video on Blackmagic device": choose the card. The setting is
    saved as `PlayerDeckLinkOutput` in `config.xml`.
+1. Only for a card with two SDI outputs that can be linked (not the Mini Monitor 4K, which has
+   one): tick "Dual-link SDI output (12-bit RGB on two cables)" below it, saved as
+   `PlayerDeckLinkDualLink`. Connect the card's link A and B outputs to the projector's two
+   HD-SDI inputs and set the projector to dual link.
 1. Preferences > Sound: choose "Blackmagic Audio" as the output and map the DCP's channels to
    the card's channels, so that the audio (7.1 included) is embedded in the SDI or HDMI signal.
 1. Preferences > Sound > audio delay: the picture on the card lags the audio by the time needed to
@@ -57,12 +61,19 @@ draws 18 W and costs much more. For DCP playback up to 4K DCI 24p the Mini Monit
    DCPs. Flat and scope frames are centred with black around them.
 1. Pixel format: 10-bit RGB (`r210`, video levels 64 to 940) when the card accepts it, otherwise
    10-bit 4:2:2 Y'CbCr (`v210`, Rec. 709, video levels) as the Mini Monitor 4K's SDI needs.
+1. Dual link: the card's SDI output is set to dual link (`bmdDeckLinkConfigSDIOutputLinkConfiguration`;
+   the player refuses to start the output if the card cannot) and frames are 12-bit RGB (`R12L`,
+   full range 0 to 4095, 8 pixels in 36 bytes), the format the SDK names for dual link. When the
+   option is off the card is set back to one link. The picture is the player's RGB, not the
+   DCP's X'Y'Z': the CP2210's 12-bit 4:4:4 X'Y'Z' input is not used.
 1. SDK: the macOS include files of the DeckLink SDK 12.0 (Boost Software License 1.0), from OBS
    Studio commit `79dd0214a86e`, in `src/wx/decklink-sdk/`. Blackmagic's current SDK is 16.6;
    its download needs a Blackmagic registration.
 1. Tests: `choose_decklink_mode_test`, `r210_row_bytes_test`, `pack_r210_test`,
-   `v210_row_bytes_test` and `pack_v210_test` in `test/decklink_frame_test.cc`. Their expected
-   values come from the SDK's mode table and pixel format layouts and from Rec. ITU-R BT.709.
+   `v210_row_bytes_test`, `pack_v210_test`, `r12l_row_bytes_test` and `pack_r12l_test` in
+   `test/decklink_frame_test.cc`. Their expected values come from the SDK's mode table and pixel
+   format layouts (for `R12L`, SMPTE 268 DPX Annex C method C4, as the SDK describes it) and from
+   Rec. ITU-R BT.709.
 
 ## Target projector: Christie CP2210
 
@@ -236,6 +247,8 @@ Formats both ends share on one cable, best first:
    frames should be scheduled on the card's clock (`ScheduleVideoFrame`) instead.
 1. The channel order of "Blackmagic Audio" on SDI and HDMI with a 7.1 DCP.
 1. Whether the CP2210 accepts 2K DCI as 10-bit 4:2:2 Y'CbCr on one HD-SDI input.
+1. Dual link: the `R12L` packing against a real card, which cards accept 12-bit RGB on dual link
+   in 2K DCI, and whether the CP2210 takes full-range 12-bit RGB 4:4:4 on its two inputs.
 
 ## Sources
 

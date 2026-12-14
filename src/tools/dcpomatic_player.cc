@@ -1226,7 +1226,10 @@ private:
 			setup_atmos_server();
 		}
 #ifdef DCPOMATIC_OSX
-		if (Config::instance()->player_decklink_output() != _decklink_output_device) {
+		if (
+			Config::instance()->player_decklink_output() != _decklink_output_device ||
+			Config::instance()->player_decklink_dual_link() != _decklink_output_dual_link
+		   ) {
 			setup_decklink_output();
 		}
 #endif
@@ -1323,12 +1326,13 @@ private:
 
 		auto device = Config::instance()->player_decklink_output();
 		_decklink_output_device = device;
+		_decklink_output_dual_link = Config::instance()->player_decklink_dual_link();
 		if (!device) {
 			return;
 		}
 
 		try {
-			_decklink_output = std::make_unique<DeckLinkOutput>(*device);
+			_decklink_output = std::make_unique<DeckLinkOutput>(*device, _decklink_output_dual_link);
 		} catch (std::exception& e) {
 			error_dialog(this, wxString::Format(_("Could not show video on the Blackmagic device %s."), std_to_wx(*device)), std_to_wx(e.what()));
 			return;
@@ -1503,6 +1507,8 @@ private:
 	std::unique_ptr<DeckLinkOutput> _decklink_output;
 	/** The device _decklink_output was set up for */
 	boost::optional<std::string> _decklink_output_device;
+	/** Whether _decklink_output was set up for dual link */
+	bool _decklink_output_dual_link = false;
 #endif
 	struct timeval _last_http_server_update = { 0, 0 };
 	wx_ptr<AudioDialog> _audio_dialog;

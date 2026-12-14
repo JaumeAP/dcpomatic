@@ -171,3 +171,58 @@ BOOST_AUTO_TEST_CASE(pack_v210_test)
 		}
 	}
 }
+
+
+BOOST_AUTO_TEST_CASE(r12l_row_bytes_test)
+{
+	/* 'R12L' packs 8 pixels in 36 bytes */
+	BOOST_CHECK_EQUAL(r12l_row_bytes(2048), 9216);
+	BOOST_CHECK_EQUAL(r12l_row_bytes(4096), 18432);
+	BOOST_CHECK_EQUAL(r12l_row_bytes(8), 36);
+	BOOST_CHECK_EQUAL(r12l_row_bytes(9), 72);
+}
+
+
+BOOST_AUTO_TEST_CASE(pack_r12l_test)
+{
+	/* Four pixels centred in an 8x3 frame, so at x = 2 to 5 of the middle row */
+	Image image(AV_PIX_FMT_RGB48LE, { 4, 1 }, Image::Alignment::PADDED);
+	uint16_t const pixels[12] = {
+		0x1230, 0x4560, 0x7890,
+		65535, 65535, 65535,
+		0, 0, 0,
+		65535, 0, 32768
+	};
+	for (int i = 0; i < 12; ++i) {
+		image.data()[0][i * 2] = pixels[i] & 0xff;
+		image.data()[0][i * 2 + 1] = pixels[i] >> 8;
+	}
+
+	int const row_bytes = r12l_row_bytes(8);
+	vector<uint8_t> out(row_bytes * 3, 0xaa);
+	pack_r12l(image, { 8, 3 }, out.data(), row_bytes);
+
+	/* Full range: 0x1230 is 0x123, 65535 is 0xfff, 32768 is 0x800. R, G, B of each pixel are 12-bit components one
+	 * after another in a bitstream that fills each byte from its lowest bit, so pixel 2 starts at bit 72 (byte 9),
+	 * pixel 3 at bit 108 (the high half of byte 13) and pixel 5 at bit 180 (the high half of byte 22).
+	 */
+	vector<uint8_t> expected(row_bytes, 0);
+	expected[9] = 0x23;
+	expected[10] = 0x61;
+	expected[11] = 0x45;
+	expected[12] = 0x89;
+	expected[13] = 0xf7;
+	expected[14] = expected[15] = expected[16] = expected[17] = 0xff;
+	expected[22] = 0xf0;
+	expected[23] = 0xff;
+	expected[26] = 0x80;
+
+	for (int i = 0; i < row_bytes; ++i) {
+		BOOST_TEST_INFO("byte " << i);
+		BOOST_CHECK_EQUAL(int(out[i]), 0);
+		BOOST_TEST_INFO("byte " << i);
+		BOOST_CHECK_EQUAL(int(out[row_bytes + i]), int(expected[i]));
+		BOOST_TEST_INFO("byte " << i);
+		BOOST_CHECK_EQUAL(int(out[row_bytes * 2 + i]), 0);
+	}
+}
