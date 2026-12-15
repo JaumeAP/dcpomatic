@@ -202,7 +202,9 @@ jobs:
           git diff --stat
           # GCC 16 no longer includes <cstdint> through other headers, which some of
           # DCP-o-matic's headers rely on.
-          export CXXFLAGS="-include cstdint"
+          # Windows' wingdi.h defines ERROR, which breaks cairomm's Cairo::Status enum when
+          # windows.h comes first; reading cairomm first avoids it.
+          export CXXFLAGS="-include cstdint -include cairomm/cairomm.h"
           python waf configure --target-windows-64 --c++17 --check-cxx-compiler=g++ --disable-tests
           python waf build -j$(nproc) -k
 
