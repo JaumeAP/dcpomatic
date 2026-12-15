@@ -24,8 +24,8 @@
  */
 
 
-#include "lib/acs_messages.h"
-#include "lib/atmos_server.h"
+#include "extensions/atmos/acs_messages.h"
+#include "extensions/atmos/atmos_server.h"
 #include "lib/content_factory.h"
 #include "lib/film.h"
 #include "test.h"

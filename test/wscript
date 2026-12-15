@@ -222,6 +222,20 @@ def build(bld):
                  zipper_test.cc
                  """
 
+    # The parts of the player extensions that need no GUI, tested here without loading the extensions
+    obj.source += """
+                  ../src/extensions/atmos/acs_messages.cc
+                  ../src/extensions/atmos/atmos_server.cc
+                  ../src/extensions/atmos/aux_timeline.cc
+                  ../src/extensions/atmos/auxdata_http_server.cc
+                  ../src/extensions/atmos/auxdata_request.cc
+                  ../src/extensions/atmos/auxdata_server.cc
+                  ../src/extensions/atmos/dcs_server.cc
+                  ../src/extensions/decklink/decklink_frame.cc
+                  """
+    if not bld.env.DISABLE_GUI and not bld.env.STATIC_DCPOMATIC:
+        obj.source += " player_extension_test.cc"
+
     if bld.env.TARGET_LINUX and bld.env.ENABLE_DISK:
         obj.source += " disk_writer_test.cc"
         obj.uselib += "LWEXT4 NANOMSG "

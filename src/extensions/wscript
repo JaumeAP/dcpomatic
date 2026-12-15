@@ -1,0 +1,60 @@
+#
+#    Copyright (C) 2026 Jaume AP
+#
+#    This file is part of DCP-o-matic.
+#
+#    DCP-o-matic is free software; you can redistribute it and/or modify
+#    it under the terms of the GNU General Public License as published by
+#    the Free Software Foundation; either version 2 of the License, or
+#    (at your option) any later version.
+#
+#    DCP-o-matic is distributed in the hope that it will be useful,
+#    but WITHOUT ANY WARRANTY; without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#    GNU General Public License for more details.
+#
+#    You should have received a copy of the GNU General Public License
+#    along with DCP-o-matic.  If not, see <http://www.gnu.org/licenses/>.
+#
+
+import os
+
+# Player extensions: each one is a shared library that the player loads at start if it is there
+# (see src/lib/player_extension.h).
+
+atmos_sources = """
+                atmos/acs_messages.cc
+                atmos/atmos_server.cc
+                atmos/aux_timeline.cc
+                atmos/auxdata_http_server.cc
+                atmos/auxdata_request.cc
+                atmos/auxdata_server.cc
+                atmos/dcs_server.cc
+                """
+
+decklink_sources = """
+                   decklink/decklink_frame.cc
+                   decklink/decklink_output.cc
+                   decklink/decklink-sdk/mac/DeckLinkAPIDispatch.cpp
+                   """
+
+def extension(bld, name, source):
+    obj = bld(features='cxx cxxshlib')
+    obj.name = 'dcpomatic2-%s' % name
+    obj.target = 'dcpomatic2-%s' % name
+    obj.uselib = 'BOOST_FILESYSTEM BOOST_THREAD BOOST_REGEX WXWIDGETS DCP SUB ZIP CXML RTAUDIO ICU AVUTIL TTF '
+    obj.use = 'libdcpomatic2 libdcpomatic2-wx'
+    obj.source = source
+    obj.install_path = os.path.join('${PREFIX}', 'lib', 'dcpomatic2', 'extensions')
+    return obj
+
+def build(bld):
+    # Extensions need the player's libraries as shared libraries
+    if bld.env.STATIC_DCPOMATIC:
+        return
+
+    extension(bld, 'atmos', atmos_sources + ' atmos/atmos_extension.cc')
+
+    if bld.env.TARGET_OSX:
+        obj = extension(bld, 'decklink', decklink_sources + ' decklink/decklink_extension.cc')
+        obj.framework = ['CoreFoundation']

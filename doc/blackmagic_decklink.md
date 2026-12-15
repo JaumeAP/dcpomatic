@@ -208,11 +208,16 @@ colour, then the highest frame rate.
 
 ## Setting up the player
 
-1. Preferences > General > "Also show video on Blackmagic device": choose the card. The setting is
-   saved as `PlayerDeckLinkOutput` in `config.xml`.
+1. The output is a player extension, `libdcpomatic2-decklink.dylib`, built on macOS only. The
+   player loads it from `Contents/PlugIns` in the application bundle (or from the folder named
+   by the `DCPOMATIC_PLAYER_EXTENSIONS` environment variable); without it the player has no
+   Blackmagic page and works as before.
+1. Preferences > Blackmagic > "Also show video on Blackmagic device": choose the card. The setting
+   is saved in `config.xml` as `<PlayerExtension Name="decklink"><Setting Name="device">`. An
+   older `PlayerDeckLinkOutput` is read once and converted.
 1. Only for a card with two SDI outputs that can be linked (not the Mini Monitor 4K, which has
-   one): tick "Dual-link SDI output (12-bit RGB on two cables)" below it, saved as
-   `PlayerDeckLinkDualLink`. Connect the card's link A and B outputs to the projector's two
+   one): tick "Dual-link SDI output (12-bit RGB on two cables)" below it, saved as the setting
+   `dual-link` of the same extension (formerly `PlayerDeckLinkDualLink`). Connect the card's link A and B outputs to the projector's two
    HD-SDI inputs and set the projector to dual link.
 1. Preferences > Sound: choose "Blackmagic Audio" as the output and map the DCP's channels to
    the card's channels, so that the audio (7.1 included) is embedded in the SDI or HDMI signal.
@@ -221,10 +226,12 @@ colour, then the highest frame rate.
 
 ## How the output works
 
-1. `src/wx/decklink_output.{h,cc}` (`DeckLinkOutput`) takes each frame the player shows, makes it
+1. `src/extensions/decklink/decklink_extension.cc` is the extension (`PlayerExtension` in
+   `src/lib/player_extension.h`) and its preferences page.
+1. `src/extensions/decklink/decklink_output.{h,cc}` (`DeckLinkOutput`) takes each frame the player shows, makes it
    again at the DCP's size on its own thread and shows it with `DisplayVideoFrameSync`.
 1. The mode is the smallest one the card offers that holds the DCP's frame at exactly its frame
-   rate (`choose_decklink_mode` in `src/lib/decklink_frame.cc`): 2K DCI for 2K DCPs, 4K DCI for 4K
+   rate (`choose_decklink_mode` in `src/extensions/decklink/decklink_frame.cc`): 2K DCI for 2K DCPs, 4K DCI for 4K
    DCPs. Flat and scope frames are centred with black around them.
 1. Pixel format: 10-bit RGB (`r210`, video levels 64 to 940) when the card accepts it, otherwise
    10-bit 4:2:2 Y'CbCr (`v210`, Rec. 709, video levels) as the Mini Monitor 4K's SDI needs.
@@ -234,7 +241,7 @@ colour, then the highest frame rate.
    option is off the card is set back to one link. The picture is the player's RGB, not the
    DCP's X'Y'Z': the CP2210's 12-bit 4:4:4 X'Y'Z' input is not used.
 1. SDK: the macOS include files of the DeckLink SDK 12.0 (Boost Software License 1.0), from OBS
-   Studio commit `79dd0214a86e`, in `src/wx/decklink-sdk/`. Blackmagic's current SDK is 16.6;
+   Studio commit `79dd0214a86e`, in `src/extensions/decklink/decklink-sdk/`. Blackmagic's current SDK is 16.6;
    its download needs a Blackmagic registration.
 1. Tests: `choose_decklink_mode_test`, `r210_row_bytes_test`, `pack_r210_test`,
    `v210_row_bytes_test`, `pack_v210_test`, `r12l_row_bytes_test` and `pack_r12l_test` in

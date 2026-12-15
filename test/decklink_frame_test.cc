@@ -19,7 +19,7 @@
 */
 
 
-#include "lib/decklink_frame.h"
+#include "extensions/decklink/decklink_frame.h"
 #include "lib/image.h"
 #include <boost/test/unit_test.hpp>
 

@@ -19,9 +19,9 @@
 */
 
 
-#include "dcpomatic_assert.h"
 #include "decklink_frame.h"
-#include "image.h"
+#include "lib/dcpomatic_assert.h"
+#include "lib/image.h"
 #include <algorithm>
 #include <cmath>
 
