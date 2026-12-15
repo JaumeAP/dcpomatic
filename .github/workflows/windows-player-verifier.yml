@@ -1,0 +1,224 @@
+name: Player and verifier for Windows
+
+# Builds the Plus for 64-bit Windows natively in MSYS2 UCRT64 and packages the player and
+# the verifier with their DLLs and resources. Most dependencies are MSYS2 packages; the
+# ones MSYS2 lacks or ships at another version are built here, pinned to what the macOS
+# build uses.
+
+on:
+  push:
+    branches: [windows-msys2-build]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Check out with LF line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      # Full history, so that the version from git describe is the real one.
+      - uses: actions/checkout@v4
+        with:
+          path: dcpomatic
+          fetch-depth: 0
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: git zip make diffutils patch
+          pacboy: >-
+            toolchain:p pkgconf:p python:p meson:p ninja:p nasm:p
+            boost:p openssl:p xmlsec:p libxml2:p libxslt:p xerces-c:p curl:p
+            openjpeg2:p libsndfile:p libharu:p fmt:p fast_float:p dlfcn:p
+            glibmm-2.68:p cairomm-1.16:p pangomm-2.48:p fontconfig:p
+            libzip:p libsamplerate:p icu:p rtaudio:p glew:p nettle:p sqlite3:p
+            libssh:p libjpeg-turbo:p libpng:p bzip2:p zlib:p
+            wxwidgets3.2-msw:p x264:p dav1d:p
+
+      # FFmpeg 7.0.1 with Carl's patches (EBUR128 true peaks, swscale RGBA to RGB48, EXR
+      # fix), as the macOS build has; MSYS2 ships FFmpeg 9. The flags are Carl's
+      # carl-configure, without ffplay.
+      - name: Build FFmpeg 7.0.1
+        run: |
+          curl -fsSLO https://ffmpeg.org/releases/ffmpeg-7.0.1.tar.xz
+          echo "bce9eeb0f17ef8982390b1f37711a61b4290dc8c2a0c1a37b5857e85bfb0e4ff  ffmpeg-7.0.1.tar.xz" | sha256sum -c
+          tar xf ffmpeg-7.0.1.tar.xz
+          cd ffmpeg-7.0.1
+          patch -p1 < ../dcpomatic/platform/windows/msys2/ffmpeg-7.0.1-carl.patch
+          ./configure --prefix=/ucrt64 --enable-gpl --enable-postproc --enable-shared --disable-static \
+            --enable-libx264 --enable-libdav1d --disable-programs --enable-ffprobe --disable-doc --disable-stripping
+          make -j$(nproc)
+          make install
+
+      # MSYS2 packages libxml++ 3.x only; the C++17 build of libcxml, libdcp and DCP-o-matic
+      # needs libxml++-4.0 on glibmm-2.68.
+      - name: Build libxml++ 4.2.0
+        run: |
+          curl -fsSLO https://download.gnome.org/sources/libxml++/4.2/libxml++-4.2.0.tar.xz
+          echo "898accd9c6fa369da36bfebb5fee199d971b86d26187418796ba9238a6bd4842  libxml++-4.2.0.tar.xz" | sha256sum -c
+          tar xf libxml++-4.2.0.tar.xz
+          cd libxml++-4.2.0
+          meson setup build --prefix=/ucrt64 -Dbuild-documentation=false -Dbuild-examples=false -Dbuild-tests=false
+          meson install -C build
+
+      # The --target-windows* options turn on the Windows code in Carl's libraries and in
+      # DCP-o-matic; they also make the link ask for boost_<name>-mt-x64, the cross-compiler
+      # naming, where MSYS2 ships boost_<name>-mt.
+      - name: Add the boost library names the Windows build asks for
+        run: |
+          for f in /ucrt64/lib/libboost_*-mt.dll.a; do
+            cp "$f" "${f%-mt.dll.a}-mt-x64.dll.a"
+          done
+
+      # pkg-config files MSYS2 does not ship: libharu (for libdcp's PDF reports), and gl and
+      # glu, which DCP-o-matic checks for on Windows.
+      - name: Add missing pkg-config files
+        run: |
+          printf 'Name: libharu\nDescription: Haru PDF library\nVersion: 2.4.6\nLibs: -lhpdf\n' > /ucrt64/lib/pkgconfig/libharu.pc
+          printf 'Name: gl\nDescription: OpenGL\nVersion: 1.0\nLibs: -lopengl32\n' > /ucrt64/lib/pkgconfig/gl.pc
+          printf 'Name: glu\nDescription: OpenGL utility library\nVersion: 1.0\nLibs: -lglu32\n' > /ucrt64/lib/pkgconfig/glu.pc
+
+      # DCP-o-matic calls wx-config by that name, and its resource scripts include
+      # wx-3.1/wx/msw/wx.rc, the path of the wxWidgets 3.1 it is packaged with.
+      - name: Make wxWidgets 3.2 answer to the names DCP-o-matic uses
+        run: |
+          command -v wx-config || cp "$(ls /ucrt64/bin/wx-config* | head -1)" /ucrt64/bin/wx-config
+          wx-config --version
+          test -e /ucrt64/include/wx-3.1 || cp -r /ucrt64/include/wx-3.2 /ucrt64/include/wx-3.1
+
+      # git.carlh.net is down, so Carl's libraries come from their GitHub mirrors, pinned to
+      # the commits the macOS prefix was built from. Mirrors without tags get the tag of that
+      # commit here, so that each wscript reports the real version; the tags never leave the
+      # runner. --check-cxx-compiler=g++ keeps waf from picking the runner's MSVC. On Windows
+      # waf installs the .pc files under bin/pkgconfig, where pkg-config does not look, so
+      # they are moved to lib/pkgconfig.
+      - name: Build asdcplib
+        run: |
+          git clone https://github.com/cth103/asdcplib.git
+          cd asdcplib
+          git checkout 41109c9df210679dece6c7d8ba263b6f3f80ecd1 || { git fetch origin 41109c9df210679dece6c7d8ba263b6f3f80ecd1 && git checkout FETCH_HEAD; }
+          python waf configure --prefix=/ucrt64 --target-windows --check-cxx-compiler=g++
+          python waf build
+          python waf install
+          mv /ucrt64/bin/pkgconfig/*.pc /ucrt64/lib/pkgconfig/
+
+      - name: Build libcxml
+        run: |
+          git clone https://github.com/cth103/libcxml.git
+          cd libcxml
+          git checkout 4c57c7d63280998dca16ec08b30641693e1e240b
+          git tag v0.17.18
+          python waf configure --prefix=/ucrt64 --target-windows-64 --c++17 --disable-tests --check-cxx-compiler=g++
+          python waf build
+          python waf install
+          mv /ucrt64/bin/pkgconfig/*.pc /ucrt64/lib/pkgconfig/
+
+      # The Plus's libdcp: JaumeAP/libdcp dcpverify-kdm-vf, as in the macOS overlay prefix.
+      - name: Build libdcp
+        run: |
+          git clone https://github.com/JaumeAP/libdcp.git
+          cd libdcp
+          git checkout fbddf68e22630b0e3238e8d3d6927e5be3ef9839
+          python waf configure --prefix=/ucrt64 --target-windows-64 --c++17 --check-cxx-compiler=g++ \
+            --disable-tests --disable-benchmarks --disable-examples --disable-dumpimage
+          python waf build
+          python waf install
+          mv /ucrt64/bin/pkgconfig/*.pc /ucrt64/lib/pkgconfig/
+
+      - name: Build libsub
+        run: |
+          git clone https://github.com/cth103/libsub.git
+          cd libsub
+          git checkout 60c9a08ff01c354468e575c7229638368f286726
+          git tag v1.6.65
+          python waf configure --prefix=/ucrt64 --target-windows-64 --disable-tests --check-cxx-compiler=g++
+          python waf build
+          python waf install
+          mv /ucrt64/bin/pkgconfig/*.pc /ucrt64/lib/pkgconfig/
+
+      - name: Build leqm-nrt
+        run: |
+          git clone https://github.com/cth103/leqm-nrt.git
+          cd leqm-nrt
+          git checkout 3913040723f746c0b4a59cb55cd8a23030ea49a2
+          python waf configure --prefix=/ucrt64 --check-cxx-compiler=g++
+          python waf build
+          python waf install
+          mv /ucrt64/bin/pkgconfig/*.pc /ucrt64/lib/pkgconfig/ 2>/dev/null || true
+
+      - name: Build libttf
+        run: |
+          git clone https://github.com/cth103/libttf.git
+          cd libttf
+          git checkout v0.0.7
+          python waf configure --prefix=/ucrt64 --target-windows-64 --c++17 --disable-tests --check-cxx-compiler=g++
+          python waf build
+          python waf install
+          mv /ucrt64/bin/pkgconfig/*.pc /ucrt64/lib/pkgconfig/ 2>/dev/null || true
+
+      - name: Build DCP-o-matic
+        working-directory: dcpomatic
+        run: |
+          python waf configure --target-windows-64 --c++17 --check-cxx-compiler=g++ --disable-tests
+          python waf build
+
+      # Layout of Carl's installer: executables and DLLs in bin/ (the player loads its
+      # extensions from bin/extensions/), and fonts, graphics, web/, xsd/, tags/ and ratings
+      # in the folder above, where DCP-o-matic and libdcp look for their resources.
+      - name: Package the player and the verifier
+        run: |
+          out=dcpomatic-plus-windows
+          mkdir -p $out/bin/extensions $out/web
+          b=dcpomatic/build/src
+          cp $b/tools/dcpomatic2_player.exe $b/tools/dcpomatic2_verifier.exe $out/bin/
+          cp $b/lib/*.dll $b/wx/*.dll $out/bin/
+          cp $b/extensions/*.dll $out/bin/extensions/
+          for f in $out/bin/*.exe $out/bin/*.dll $out/bin/extensions/*.dll; do
+            PATH="$PWD/$out/bin:$PATH" ldd "$f" | awk '$3 ~ /^\/ucrt64\// { print $3 }'
+          done | sort -u | xargs -r cp -t $out/bin/
+          cp dcpomatic/fonts/LiberationSans-*.ttf $out/
+          cp dcpomatic/fonts/fonts.conf.windows $out/fonts.conf
+          cp dcpomatic/graphics/*.png dcpomatic/graphics/*.jpg $out/
+          cp dcpomatic/web/index.html $out/web/
+          cp -r /ucrt64/share/libdcp/xsd /ucrt64/share/libdcp/tags /ucrt64/share/libdcp/ratings $out/
+          zip -r $out.zip $out
+
+      # With only the Windows system directories on PATH, a DLL missing from the zip shows
+      # as "not found".
+      - name: Check that every DLL is in the package
+        run: |
+          missing=0
+          for f in dcpomatic-plus-windows/bin/*.exe dcpomatic-plus-windows/bin/*.dll dcpomatic-plus-windows/bin/extensions/*.dll; do
+            if PATH="$PWD/dcpomatic-plus-windows/bin:/c/Windows/System32:/c/Windows" ldd "$f" | grep -i 'not found'; then
+              echo "missing in $f"; missing=1
+            fi
+          done
+          test $missing -eq 0
+
+      # A GUI program that is still running after 20 seconds has loaded its DLLs and
+      # started; one that cannot start exits before then.
+      - name: Check that the player and the verifier start
+        run: |
+          export PATH=/c/Windows/System32:/c/Windows
+          for t in dcpomatic2_player dcpomatic2_verifier; do
+            ./dcpomatic-plus-windows/bin/$t.exe &
+            pid=$!
+            sleep 20
+            if kill -0 $pid 2>/dev/null; then
+              echo "$t started"
+              taskkill //F //IM $t.exe || true
+            else
+              wait $pid; echo "$t exited early with status $?"; exit 1
+            fi
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dcpomatic-plus-windows
+          path: dcpomatic-plus-windows.zip

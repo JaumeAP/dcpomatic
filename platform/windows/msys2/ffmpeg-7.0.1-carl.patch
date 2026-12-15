@@ -1,0 +1,210 @@
+diff --git a/libavcodec/exr.c b/libavcodec/exr.c
+index cf62953436..2ceb021013 100644
+--- a/libavcodec/exr.c
++++ b/libavcodec/exr.c
+@@ -986,8 +986,8 @@ static int dwa_uncompress(const EXRContext *s, const uint8_t *src, int compresse
+     int64_t version, lo_usize, lo_size;
+     int64_t ac_size, dc_size, rle_usize, rle_csize, rle_raw_size;
+     int64_t ac_count, dc_count, ac_compression;
+-    const int dc_w = td->xsize >> 3;
+-    const int dc_h = td->ysize >> 3;
++    const int dc_w = AV_CEIL_RSHIFT(td->xsize, 3);
++    const int dc_h = AV_CEIL_RSHIFT(td->ysize, 3);
+     GetByteContext gb, agb;
+     int skip, ret;
+ 
+@@ -1132,9 +1132,11 @@ static int dwa_uncompress(const EXRContext *s, const uint8_t *src, int compresse
+                 float *yb = td->block[0];
+                 float *ub = td->block[1];
+                 float *vb = td->block[2];
++                int bw = FFMIN(8, td->xsize - x);
++                int bh = FFMIN(8, td->ysize - y);
+ 
+-                for (int yy = 0; yy < 8; yy++) {
+-                    for (int xx = 0; xx < 8; xx++) {
++                for (int yy = 0; yy < bh; yy++) {
++                    for (int xx = 0; xx < bw; xx++) {
+                         const int idx = xx + yy * 8;
+ 
+                         convert(yb[idx], ub[idx], vb[idx], &bo[xx], &go[xx], &ro[xx]);
+diff --git a/libavfilter/Makefile b/libavfilter/Makefile
+index 994d9773ba..e3a7d9343d 100644
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -138,6 +138,7 @@ OBJS-$(CONFIG_DRMETER_FILTER)                += af_drmeter.o
+ OBJS-$(CONFIG_DYNAUDNORM_FILTER)             += af_dynaudnorm.o
+ OBJS-$(CONFIG_EARWAX_FILTER)                 += af_earwax.o
+ OBJS-$(CONFIG_EBUR128_FILTER)                += f_ebur128.o
++HEADERS-$(CONFIG_EBUR128_FILTER)             += f_ebur128.h
+ OBJS-$(CONFIG_EQUALIZER_FILTER)              += af_biquads.o
+ OBJS-$(CONFIG_EXTRASTEREO_FILTER)            += af_extrastereo.o
+ OBJS-$(CONFIG_FIREQUALIZER_FILTER)           += af_firequalizer.o
+diff --git a/libavfilter/f_ebur128.c b/libavfilter/f_ebur128.c
+index 3a8dba5816..2f652049d4 100644
+--- a/libavfilter/f_ebur128.c
++++ b/libavfilter/f_ebur128.c
+@@ -44,6 +44,7 @@
+ #include "formats.h"
+ #include "internal.h"
+ #include "video.h"
++#include "f_ebur128.h"
+ 
+ #define ABS_THRES    -70            ///< silence gate: we discard anything below this absolute (LUFS) threshold
+ #define ABS_UP_THRES  10            ///< upper loud limit to consider (ABS_THRES being the minimum)
+@@ -1133,3 +1134,27 @@ const AVFilter ff_af_ebur128 = {
+     .priv_class    = &ebur128_class,
+     .flags         = AVFILTER_FLAG_DYNAMIC_OUTPUTS,
+ };
++
++double* av_ebur128_get_true_peaks(void* context)
++{
++    EBUR128Context* c = (EBUR128Context *) context;
++    return c->true_peaks;
++}
++
++double* av_ebur128_get_sample_peaks(void* context)
++{
++    EBUR128Context* c = (EBUR128Context *) context;
++    return c->sample_peaks;
++}
++
++double av_ebur128_get_integrated_loudness(void* context)
++{
++    EBUR128Context* c = (EBUR128Context *) context;
++    return c->integrated_loudness;
++}
++
++double av_ebur128_get_loudness_range(void* context)
++{
++    EBUR128Context* c = (EBUR128Context *) context;
++    return c->loudness_range;
++}
+diff --git a/libavfilter/f_ebur128.h b/libavfilter/f_ebur128.h
+new file mode 100644
+index 0000000000..8e5d905490
+--- /dev/null
++++ b/libavfilter/f_ebur128.h
+@@ -0,0 +1,27 @@
++/*
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU General Public
++ * License as published by the Free Software Foundation; either
++ * version 2 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License along
++ * with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++#ifndef AVFILTER_EBUR128_H
++#define AVFILTER_EBUR128_H
++
++double* av_ebur128_get_true_peaks         (void* context);
++double* av_ebur128_get_sample_peaks       (void* context);
++double  av_ebur128_get_integrated_loudness(void* context);
++double  av_ebur128_get_loudness_range     (void* context);
++
++#endif /* AVFILTER_EBUR128_H */
+diff --git a/libswscale/rgb2rgb.c b/libswscale/rgb2rgb.c
+index e98fdac8ea..1917fb0dca 100644
+--- a/libswscale/rgb2rgb.c
++++ b/libswscale/rgb2rgb.c
+@@ -421,3 +421,24 @@ void rgb48to64_ ## need_bswap(const uint8_t *src,                       \
+ 
+ DEFINE_RGB48TO64(nobswap, 0)
+ DEFINE_RGB48TO64(bswap, 1)
++
++#define DEFINE_RGBA32TORGB48(need_bswap, swap)                           \
++void rgb32to48_ ## need_bswap(const uint8_t *src,                        \
++                              uint8_t *dst, int src_size)                \
++{                                                                        \
++    uint16_t *d = (uint16_t *)dst;                                       \
++    const uint8_t *s = src;                                              \
++    int i, num_pixels = src_size / 4;                                    \
++                                                                         \
++    for (i = 0; i < num_pixels; i++) {                                   \
++        const unsigned r = s[4 * i    ];                                 \
++        const unsigned g = s[4 * i + 1];                                 \
++        const unsigned b = s[4 * i + 2];                                 \
++        d[3 * i    ] = swap ? av_bswap16((r << 8) | r) : ((r << 8) | r); \
++        d[3 * i + 1] = swap ? av_bswap16((g << 8) | b) : ((g << 8) | g); \
++        d[3 * i + 2] = swap ? av_bswap16((b << 8) | g) : ((b << 8) | b); \
++    }                                                                    \
++}
++
++DEFINE_RGBA32TORGB48(nobswap, 0)
++DEFINE_RGBA32TORGB48(bswap, 1)
+diff --git a/libswscale/rgb2rgb.h b/libswscale/rgb2rgb.h
+index f3951d523e..63443c9d14 100644
+--- a/libswscale/rgb2rgb.h
++++ b/libswscale/rgb2rgb.h
+@@ -63,6 +63,8 @@ void rgb48tobgr64_nobswap(const uint8_t *src, uint8_t *dst, int src_size);
+ void   rgb48tobgr64_bswap(const uint8_t *src, uint8_t *dst, int src_size);
+ void    rgb48to64_nobswap(const uint8_t *src, uint8_t *dst, int src_size);
+ void      rgb48to64_bswap(const uint8_t *src, uint8_t *dst, int src_size);
++void    rgb32to48_nobswap(const uint8_t *src, uint8_t *dst, int src_size);
++void      rgb32to48_bswap(const uint8_t *src, uint8_t *dst, int src_size);
+ void    rgb24to32(const uint8_t *src, uint8_t *dst, int src_size);
+ void    rgb32to24(const uint8_t *src, uint8_t *dst, int src_size);
+ void rgb16tobgr32(const uint8_t *src, uint8_t *dst, int src_size);
+diff --git a/libswscale/swscale_unscaled.c b/libswscale/swscale_unscaled.c
+index a5c9917799..8860d1c81b 100644
+--- a/libswscale/swscale_unscaled.c
++++ b/libswscale/swscale_unscaled.c
+@@ -1523,6 +1523,12 @@ static rgbConvFn findRgbConvFn(SwsContext *c)
+               || CONV_IS(BGRA64LE, BGR48BE)
+               || CONV_IS(RGBA64BE, RGB48LE)
+               || CONV_IS(BGRA64BE, BGR48LE)) conv = rgb64to48_bswap;
++    } else if (isRGBA32(srcFormat) && isRGB48(dstFormat)) {
++        if (CONV_IS(RGBA, RGB48LE) || CONV_IS(BGRA, BGR48LE) ||
++            CONV_IS(ARGB, RGB48LE) || CONV_IS(ABGR, BGR48LE))
++            conv = rgb32to48_nobswap;
++        else
++            conv = rgb32to48_bswap;
+     } else
+     /* BGR -> BGR */
+     if ((isBGRinInt(srcFormat) && isBGRinInt(dstFormat)) ||
+diff --git a/libswscale/utils.c b/libswscale/utils.c
+index 54bbd519af..ef70689c19 100644
+--- a/libswscale/utils.c
++++ b/libswscale/utils.c
+@@ -1474,9 +1474,12 @@ static av_cold int sws_init_single_context(SwsContext *c, SwsFilter *srcFilter,
+         dstFormat != AV_PIX_FMT_BGR8 &&
+         dstFormat != AV_PIX_FMT_RGB8
+     ) {
++#if 0
++	/* In DCP-o-matic we get a lot of these for rgb48le */
+         av_log(c, AV_LOG_WARNING,
+                "full chroma interpolation for destination format '%s' not yet implemented\n",
+                av_get_pix_fmt_name(dstFormat));
++#endif
+         flags   &= ~SWS_FULL_CHR_H_INT;
+         c->flags = flags;
+     }
+diff --git a/libswscale/yuv2rgb.c b/libswscale/yuv2rgb.c
+index 0a84b662f9..88b654f102 100644
+--- a/libswscale/yuv2rgb.c
++++ b/libswscale/yuv2rgb.c
+@@ -690,9 +690,15 @@ SwsFunc ff_yuv2rgb_get_func_ptr(SwsContext *c)
+     if (t)
+         return t;
+ 
++#if 0
++    /* We get no accelerated colorspace conversion found from yuv420p to rgb48le
++       on every frame in DCP-o-matic.
++    */
++
+     av_log(c, AV_LOG_WARNING,
+            "No accelerated colorspace conversion found from %s to %s.\n",
+            av_get_pix_fmt_name(c->srcFormat), av_get_pix_fmt_name(c->dstFormat));
++#endif
+ 
+     switch (c->dstFormat) {
+     case AV_PIX_FMT_BGR48BE:
