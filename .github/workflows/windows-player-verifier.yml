@@ -209,7 +209,7 @@ jobs:
           python waf configure --target-windows-64 --c++17 --check-cxx-compiler=g++ --disable-tests
           python waf build -j$(nproc) -k || {
             # Again, verbose, so that the log shows the command of each unit that fails
-            python waf build -v -j1 -k 2>&1 | grep -B3 -A3 'error' | cut -c1-2500
+            python waf build -v -j1 -k 2>&1 | grep -B3 'error' | grep -o "'-D[^']*'\|.*error.*" | sort -u
             exit 1
           }
 
