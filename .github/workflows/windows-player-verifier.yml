@@ -200,11 +200,11 @@ jobs:
           # brings in the Windows socket libraries.
           sed -i "s|msg='Checking for boost::asio::io_context',|msg='Checking for boost::asio::io_context', lib=['ws2_32', 'mswsock'], uselib_store='ASIO_IO_CONTEXT',|; s|msg='Checking for boost::asio::ip::basic_resolver_results',|msg='Checking for boost::asio::ip::basic_resolver_results', lib=['ws2_32', 'mswsock'], uselib_store='ASIO_RESOLVER',|" wscript
           git diff --stat
-          python waf configure --target-windows-64 --c++17 --check-cxx-compiler=g++ --disable-tests || {
-            grep -n -B3 -A30 'io_context' build/config.log | head -120
-            exit 1
-          }
-          python waf build
+          # GCC 16 no longer includes <cstdint> through other headers, which some of
+          # DCP-o-matic's headers rely on.
+          export CXXFLAGS="-include cstdint"
+          python waf configure --target-windows-64 --c++17 --check-cxx-compiler=g++ --disable-tests
+          python waf build -j$(nproc) -k
 
       # Layout of Carl's installer: executables and DLLs in bin/ (the player loads its
       # extensions from bin/extensions/), and fonts, graphics, web/, xsd/, tags/ and ratings
