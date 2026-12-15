@@ -198,7 +198,7 @@ jobs:
           sed -i "s|conf.env.CFLAGS_RTAUDIO.remove('-pthread')|conf.env.CFLAGS_RTAUDIO = [x for x in conf.env.CFLAGS_RTAUDIO if x != '-pthread']|; s|conf.env.LINKFLAGS_RTAUDIO.remove('-pthread')|conf.env.LINKFLAGS_RTAUDIO = [x for x in conf.env.LINKFLAGS_RTAUDIO if x != '-pthread']|" src/wx/wscript
           # The two Boost.Asio feature checks link nothing, which only works where boost_system
           # brings in the Windows socket libraries.
-          sed -i "s|msg='Checking for boost::asio::io_context',|msg='Checking for boost::asio::io_context', lib=['ws2_32', 'mswsock'],|; s|msg='Checking for boost::asio::ip::basic_resolver_results',|msg='Checking for boost::asio::ip::basic_resolver_results', lib=['ws2_32', 'mswsock'],|" wscript
+          sed -i "s|msg='Checking for boost::asio::io_context',|msg='Checking for boost::asio::io_context', lib=['ws2_32', 'mswsock'], uselib_store='ASIO_IO_CONTEXT',|; s|msg='Checking for boost::asio::ip::basic_resolver_results',|msg='Checking for boost::asio::ip::basic_resolver_results', lib=['ws2_32', 'mswsock'], uselib_store='ASIO_RESOLVER',|" wscript
           git diff --stat
           python waf configure --target-windows-64 --c++17 --check-cxx-compiler=g++ --disable-tests || {
             grep -n -B3 -A30 'io_context' build/config.log | head -120
