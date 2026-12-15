@@ -77,9 +77,10 @@ jobs:
           done
           # Recent Boost has no compiled regex or system library any more (header-only); the
           # wscripts still link them by name, so give them empty archives.
-          for n in regex system; do
-            test -e /ucrt64/lib/libboost_$n-mt-x64.dll.a || ar rcs /ucrt64/lib/libboost_$n-mt-x64.a
-          done
+          # The system one also carries the Windows socket libraries that Boost.Asio needs and
+          # that Carl's cross-compiled boost_system pulls in.
+          test -e /ucrt64/lib/libboost_regex-mt-x64.dll.a || ar rcs /ucrt64/lib/libboost_regex-mt-x64.a
+          test -e /ucrt64/lib/libboost_system-mt-x64.dll.a || echo 'GROUP(-lws2_32 -lmswsock)' > /ucrt64/lib/libboost_system-mt-x64.a
           ls /ucrt64/lib | grep libboost_ | tr '\n' ' '
 
       # pkg-config files MSYS2 does not ship: libharu (for libdcp's PDF reports), and gl and
@@ -193,6 +194,9 @@ jobs:
       - name: Build DCP-o-matic
         working-directory: dcpomatic
         run: |
+          # MSYS2's rtaudio.pc has no -pthread, which src/wx/wscript removes from its flags.
+          sed -i "s|conf.env.CFLAGS_RTAUDIO.remove('-pthread')|conf.env.CFLAGS_RTAUDIO = [x for x in conf.env.CFLAGS_RTAUDIO if x != '-pthread']|; s|conf.env.LINKFLAGS_RTAUDIO.remove('-pthread')|conf.env.LINKFLAGS_RTAUDIO = [x for x in conf.env.LINKFLAGS_RTAUDIO if x != '-pthread']|" src/wx/wscript
+          git diff --stat
           python waf configure --target-windows-64 --c++17 --check-cxx-compiler=g++ --disable-tests || {
             grep -n -B3 -A30 'io_context' build/config.log | head -120
             exit 1
