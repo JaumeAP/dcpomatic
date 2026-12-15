@@ -94,9 +94,27 @@ jobs:
       # wx-3.1/wx/msw/wx.rc, the path of the wxWidgets 3.1 it is packaged with.
       - name: Make wxWidgets 3.2 answer to the names DCP-o-matic uses
         run: |
-          command -v wx-config || cp "$(ls /ucrt64/bin/wx-config* | head -1)" /ucrt64/bin/wx-config
-          wx-config --version
           test -e /ucrt64/include/wx-3.1 || cp -r /ucrt64/include/wx-3.2 /ucrt64/include/wx-3.1
+          # wx-config is a shell script, which waf (a native Windows Python) cannot start; put a
+          # small executable of the same name in front of it that runs it with sh.
+          mv /ucrt64/bin/wx-config /ucrt64/bin/wx-config.sh
+          cat > wxwrap.c <<'EOF'
+          #include <process.h>
+          #include <stdlib.h>
+          int main(int argc, char** argv)
+          {
+              char** a = malloc((argc + 3) * sizeof(char*));
+              a[0] = "sh";
+              a[1] = "/ucrt64/bin/wx-config.sh";
+              for (int i = 1; i < argc; ++i) a[i + 1] = argv[i];
+              a[argc + 1] = 0;
+              return (int) _spawnvp(_P_WAIT, "sh", (char const* const*) a);
+          }
+          EOF
+          gcc -O2 wxwrap.c -o /ucrt64/bin/wx-config.exe
+          wx-config --version
+          wx-config --cxxflags
+          wx-config --libs | cut -c1-300
 
       # git.carlh.net is down, so Carl's libraries come from their GitHub mirrors, pinned to
       # the commits the macOS prefix was built from. Mirrors without tags get the tag of that
@@ -175,7 +193,10 @@ jobs:
       - name: Build DCP-o-matic
         working-directory: dcpomatic
         run: |
-          python waf configure --target-windows-64 --c++17 --check-cxx-compiler=g++ --disable-tests
+          python waf configure --target-windows-64 --c++17 --check-cxx-compiler=g++ --disable-tests || {
+            grep -n -B3 -A30 'io_context' build/config.log | head -120
+            exit 1
+          }
           python waf build
 
       # Layout of Carl's installer: executables and DLLs in bin/ (the player loads its
