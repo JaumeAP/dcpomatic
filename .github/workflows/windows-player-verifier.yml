@@ -202,6 +202,8 @@ jobs:
           # -DDATADIR="..." clashes with the DATADIR enum of Windows' objidl.h, which libjpeg's
           # headers pull in; nothing in the sources reads either macro on Windows.
           sed -i "/conf.define('LOCALEDIR'/d; /conf.define('DATADIR'/d" wscript
+          # MSYS2's pangomm (2.58) no longer exports Pango::init(), which does nothing there.
+          sed -i 's|^\tPango::init();|\t// Pango::init() is not needed with recent pangomm|' src/lib/util.cc
           git diff --stat
           # GCC 16 no longer includes <cstdint> through other headers, which some of
           # DCP-o-matic's headers rely on.
