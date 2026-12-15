@@ -688,24 +688,10 @@ public:
 		return _player_http_server_port;
 	}
 
-	/** @return the address cinema processors reach this machine at, if the player should serve them its DCPs' Atmos
-	 *  (see AtmosServer), otherwise none.
+	/** @return the value of the setting key of the player extension called extension (see PlayerExtension),
+	 *  or none if it is not set.
 	 */
-	boost::optional<std::string> player_atmos_server_host() const {
-		return _player_atmos_server_host;
-	}
-
-	/** @return the display name of the Blackmagic DeckLink device that the player should also show its video on,
-	 *  or none.
-	 */
-	boost::optional<std::string> player_decklink_output() const {
-		return _player_decklink_output;
-	}
-
-	/** @return true if the Blackmagic DeckLink output should be dual-link SDI carrying 12-bit RGB, false for one link */
-	bool player_decklink_dual_link() const {
-		return _player_decklink_dual_link;
-	}
+	boost::optional<std::string> player_extension_setting(std::string const& extension, std::string const& key) const;
 
 	bool relative_paths() const {
 		return _relative_paths;
@@ -1291,17 +1277,8 @@ public:
 		maybe_set(_player_http_server_port, port);
 	}
 
-	void set_player_atmos_server_host(boost::optional<std::string> host) {
-		maybe_set(_player_atmos_server_host, host);
-	}
-
-	void set_player_decklink_output(boost::optional<std::string> device) {
-		maybe_set(_player_decklink_output, device);
-	}
-
-	void set_player_decklink_dual_link(bool dual_link) {
-		maybe_set(_player_decklink_dual_link, dual_link);
-	}
+	/** Set the setting key of the player extension called extension, or remove it if value is none */
+	void set_player_extension_setting(std::string const& extension, std::string const& key, boost::optional<std::string> value);
 
 	void set_relative_paths(bool relative) {
 		maybe_set(_relative_paths, relative);
@@ -1566,9 +1543,8 @@ private:
 	bool _add_multiple_open_text_languages_to_isdcf_name;
 	bool _enable_player_http_server;
 	int _player_http_server_port;
-	boost::optional<std::string> _player_atmos_server_host;
-	boost::optional<std::string> _player_decklink_output;
-	bool _player_decklink_dual_link;
+	/** Settings of player extensions: extension name to (key to value) */
+	std::map<std::string, std::map<std::string, std::string>> _player_extension_settings;
 	bool _relative_paths;
 	bool _layout_for_short_screen;
 

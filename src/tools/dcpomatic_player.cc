@@ -52,10 +52,7 @@
 #include "lib/film.h"
 #include "lib/font_config.h"
 #include "lib/http_server.h"
-#include "lib/atmos_server.h"
-#ifdef DCPOMATIC_OSX
-#include "wx/decklink_output.h"
-#endif
+#include "lib/player_extension.h"
 #include "lib/image_jpeg.h"
 #include "lib/image_png.h"
 #include "lib/internal_player_server.h"
@@ -280,11 +277,6 @@ public:
 		_viewer.set_dcp_decode_reduction(Config::instance()->decode_reduction());
 		_viewer.PlaybackPermitted.connect(bind(&DOMFrame::playback_permitted, this));
 		_viewer.TooManyDropped.connect(bind(&DOMFrame::too_many_frames_dropped, this));
-		_viewer.Started.connect(bind(&DOMFrame::update_atmos_server, this, true));
-		_viewer.Stopped.connect(bind(&DOMFrame::update_atmos_server, this, false));
-#ifdef DCPOMATIC_OSX
-		_viewer.ImageChanged.connect(bind(&DOMFrame::update_decklink_output, this));
-#endif
 		_info = new PlayerInformation(_overall_panel, _viewer);
 		setup_main_sizer(Config::instance()->player_mode());
 #ifdef __WXOSX__
@@ -334,10 +326,10 @@ public:
 
 		setup_internal_player_server();
 		setup_http_server();
-		setup_atmos_server();
-#ifdef DCPOMATIC_OSX
-		setup_decklink_output();
-#endif
+		PlayerExtensions::instance()->load(PlayerExtensions::directory());
+		for (auto extension: PlayerExtensions::instance()->get()) {
+			extension->start(this, _viewer);
+		}
 
 		SetDropTarget(new DCPDropTarget(this));
 	}
@@ -580,7 +572,6 @@ public:
 					j->Check(!first->cpl() || i->id() == *first->cpl());
 					++id;
 				}
-				load_atmos_server(first);
 			}
 
 			if (crop_to_ratio) {
@@ -610,6 +601,10 @@ public:
 		set_menu_sensitivity();
 
 		_controls->set_film(_film);
+
+		for (auto extension: PlayerExtensions::instance()->get()) {
+			extension->film_changed();
+		}
 	}
 
 	void set_audio_delay_from_config()
@@ -1222,17 +1217,9 @@ private:
 		update_from_config(prop);
 
 		setup_http_server();
-		if (Config::instance()->player_atmos_server_host() != _atmos_server_host) {
-			setup_atmos_server();
+		for (auto extension: PlayerExtensions::instance()->get()) {
+			extension->config_changed();
 		}
-#ifdef DCPOMATIC_OSX
-		if (
-			Config::instance()->player_decklink_output() != _decklink_output_device ||
-			Config::instance()->player_decklink_dual_link() != _decklink_output_dual_link
-		   ) {
-			setup_decklink_output();
-		}
-#endif
 	}
 
 	void stop_http_server()
@@ -1260,97 +1247,6 @@ private:
 			LOG_DEBUG_PLAYER("Failed to start player HTTP server ({})", e.what());
 		}
 	}
-
-	void setup_atmos_server()
-	{
-		_atmos_server.reset();
-
-		auto host = Config::instance()->player_atmos_server_host();
-		_atmos_server_host = host;
-		if (!host) {
-			return;
-		}
-
-		auto server = std::make_unique<AtmosServer>();
-		/* shortcut: fixed ports (4170 is ST 430-10's); make them settings if one is ever taken */
-		auto const error = server->start(*host, 4170, 8430);
-		if (!error.empty()) {
-			error_dialog(this, std_to_wx(error));
-			return;
-		}
-		_atmos_server = std::move(server);
-
-		if (_film && _film->content().size() == 1) {
-			load_atmos_server(dynamic_pointer_cast<DCPContent>(_film->content().front()));
-		}
-	}
-
-	/** Serve the Atmos of the CPL that dcp plays to the cinema processors, if there is a server */
-	void load_atmos_server(shared_ptr<DCPContent> dcp)
-	{
-		if (!_atmos_server || !dcp) {
-			return;
-		}
-
-		try {
-			for (auto cpl: dcp::find_and_resolve_cpls(dcp->directories(), true)) {
-				if (!dcp->cpl() || cpl->id() == *dcp->cpl()) {
-					auto const error = _atmos_server->load(cpl);
-					if (!error.empty()) {
-						LOG_DEBUG_PLAYER("Not serving Atmos: {}", error);
-					}
-					return;
-				}
-			}
-		} catch (std::exception& e) {
-			LOG_DEBUG_PLAYER("Not serving Atmos: {}", e.what());
-		}
-	}
-
-	/** Tell the cinema processors where playback is and whether it is playing */
-	void update_atmos_server(bool playing)
-	{
-		if (_atmos_server && _film) {
-			/* shortcut: position only on start and stop; a seek while playing is only followed through
-			 * the synchronization signal on channel 14.
-			 */
-			_atmos_server->update_timeline(_viewer.position().frames_round(_film->video_frame_rate()));
-			_atmos_server->set_output(playing);
-		}
-	}
-
-#ifdef DCPOMATIC_OSX
-	void setup_decklink_output()
-	{
-		_decklink_output.reset();
-
-		auto device = Config::instance()->player_decklink_output();
-		_decklink_output_device = device;
-		_decklink_output_dual_link = Config::instance()->player_decklink_dual_link();
-		if (!device) {
-			return;
-		}
-
-		try {
-			_decklink_output = std::make_unique<DeckLinkOutput>(*device, _decklink_output_dual_link);
-		} catch (std::exception& e) {
-			error_dialog(this, wxString::Format(_("Could not show video on the Blackmagic device %s."), std_to_wx(*device)), std_to_wx(e.what()));
-			return;
-		}
-
-		update_decklink_output();
-	}
-
-	/** Show the frame that the viewer is showing on the Blackmagic device too, if there is one */
-	void update_decklink_output()
-	{
-		if (_decklink_output && _film) {
-			if (auto image = _viewer.last_image()) {
-				_decklink_output->show(image, _film);
-			}
-		}
-	}
-#endif
 
 	void setup_internal_player_server()
 	{
@@ -1500,16 +1396,6 @@ private:
 	std::vector<boost::filesystem::path> _kdms;
 	boost::thread _http_server_thread;
 	std::unique_ptr<HTTPServer> _http_server;
-	std::unique_ptr<AtmosServer> _atmos_server;
-	/** The host _atmos_server was set up for */
-	boost::optional<std::string> _atmos_server_host;
-#ifdef DCPOMATIC_OSX
-	std::unique_ptr<DeckLinkOutput> _decklink_output;
-	/** The device _decklink_output was set up for */
-	boost::optional<std::string> _decklink_output_device;
-	/** Whether _decklink_output was set up for dual link */
-	bool _decklink_output_dual_link = false;
-#endif
 	struct timeval _last_http_server_update = { 0, 0 };
 	wx_ptr<AudioDialog> _audio_dialog;
 	bool _auto_play;

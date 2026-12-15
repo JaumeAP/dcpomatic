@@ -26,10 +26,6 @@
 
 #include "check_box.h"
 #include "dcpomatic_choice.h"
-#ifdef DCPOMATIC_OSX
-#include "decklink_output.h"
-#include <algorithm>
-#endif
 #include "dir_picker_ctrl.h"
 #include "editable_list.h"
 #include "email_dialog.h"
@@ -55,6 +51,7 @@
 #include "lib/filter.h"
 #include "lib/log.h"
 #include "lib/ratio.h"
+#include "lib/player_extension.h"
 #include "lib/util.h"
 #include <dcp/certificate_chain.h>
 #include <dcp/exceptions.h>
@@ -110,23 +107,6 @@ private:
 		table->Add(_http_server_port, wxGBPosition(r, 1));
 		++r;
 
-		_enable_atmos_server = new CheckBox(_panel, _("Serve Atmos to cinema processors, which reach this machine at"));
-		table->Add(_enable_atmos_server, wxGBPosition(r, 0), wxDefaultSpan, wxALIGN_CENTER_VERTICAL);
-		_atmos_server_host = new wxTextCtrl(_panel, wxID_ANY, wxString{}, wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
-		table->Add(_atmos_server_host, wxGBPosition(r, 1));
-		++r;
-
-#ifdef DCPOMATIC_OSX
-		add_label_to_sizer(table, _panel, _("Also show video on Blackmagic device"), true, wxGBPosition(r, 0));
-		_decklink_output = new wxChoice(_panel, wxID_ANY);
-		table->Add(_decklink_output, wxGBPosition(r, 1));
-		++r;
-
-		_decklink_dual_link = new CheckBox(_panel, _("Dual-link SDI output (12-bit RGB on two cables)"));
-		table->Add(_decklink_dual_link, wxGBPosition(r, 1));
-		++r;
-#endif
-
 		add_label_to_sizer(table, _panel, _("Start player as"), true, wxGBPosition(r, 0));
 		_player_mode = new wxChoice(_panel, wxID_ANY);
 		_player_mode->Append(_("window"));
@@ -173,14 +153,6 @@ private:
 		_enable_http_server->bind(&PlayerGeneralPage::enable_http_server_changed, this);
 		_http_server_port->SetRange(1, 32767);
 		_http_server_port->Bind(wxEVT_SPINCTRL, boost::bind(&PlayerGeneralPage::http_server_port_changed, this));
-		_enable_atmos_server->bind(&PlayerGeneralPage::atmos_server_changed, this);
-		/* Not on every key: each change restarts the server */
-		_atmos_server_host->Bind(wxEVT_TEXT_ENTER, boost::bind(&PlayerGeneralPage::atmos_server_changed, this));
-		_atmos_server_host->Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent& ev) { atmos_server_changed(); ev.Skip(); });
-#ifdef DCPOMATIC_OSX
-		_decklink_output->Bind(wxEVT_CHOICE, boost::bind(&PlayerGeneralPage::decklink_output_changed, this));
-		_decklink_dual_link->bind(&PlayerGeneralPage::decklink_dual_link_changed, this);
-#endif
 
 		setup_sensitivity();
 	}
@@ -220,29 +192,6 @@ private:
 
 		checked_set(_enable_http_server, config->enable_player_http_server());
 		checked_set(_http_server_port, config->player_http_server_port());
-		checked_set(_enable_atmos_server, static_cast<bool>(config->player_atmos_server_host()));
-		if (auto host = config->player_atmos_server_host()) {
-			checked_set(_atmos_server_host, *host);
-		}
-
-#ifdef DCPOMATIC_OSX
-		_decklink_output->Clear();
-		_decklink_output->Append(_("None"));
-		auto devices = DeckLinkOutput::devices();
-		auto const device = config->player_decklink_output();
-		/* Keep a configured device that is not connected now, so that it is not forgotten */
-		if (device && std::find(devices.begin(), devices.end(), *device) == devices.end()) {
-			devices.push_back(*device);
-		}
-		for (auto const& name: devices) {
-			_decklink_output->Append(std_to_wx(name));
-		}
-		_decklink_output->SetSelection(0);
-		if (device) {
-			_decklink_output->SetSelection(std::find(devices.begin(), devices.end(), *device) - devices.begin() + 1);
-		}
-		checked_set(_decklink_dual_link, config->player_decklink_dual_link());
-#endif
 
 		setup_sensitivity();
 	}
@@ -299,42 +248,9 @@ private:
 		Config::instance()->set_player_http_server_port(_http_server_port->GetValue());
 	}
 
-	void atmos_server_changed()
-	{
-		auto const host = wx_to_std(_atmos_server_host->GetValue());
-		if (_enable_atmos_server->get() && !host.empty()) {
-			Config::instance()->set_player_atmos_server_host(host);
-		} else {
-			Config::instance()->set_player_atmos_server_host(boost::none);
-		}
-		setup_sensitivity();
-	}
-
-#ifdef DCPOMATIC_OSX
-	void decklink_output_changed()
-	{
-		auto const selection = _decklink_output->GetSelection();
-		if (selection > 0) {
-			Config::instance()->set_player_decklink_output(wx_to_std(_decklink_output->GetString(selection)));
-		} else {
-			Config::instance()->set_player_decklink_output(boost::none);
-		}
-		setup_sensitivity();
-	}
-
-	void decklink_dual_link_changed()
-	{
-		Config::instance()->set_player_decklink_dual_link(_decklink_dual_link->get());
-	}
-#endif
-
 	void setup_sensitivity()
 	{
 		_http_server_port->Enable(_enable_http_server->get());
-		_atmos_server_host->Enable(_enable_atmos_server->get());
-#ifdef DCPOMATIC_OSX
-		_decklink_dual_link->Enable(_decklink_output->GetSelection() > 0);
-#endif
 	}
 
 	wxChoice* _player_mode = nullptr;
@@ -344,12 +260,6 @@ private:
 	FilePickerCtrl* _debug_log_file = nullptr;
 	CheckBox* _enable_http_server = nullptr;
 	wxSpinCtrl* _http_server_port = nullptr;
-	CheckBox* _enable_atmos_server = nullptr;
-	wxTextCtrl* _atmos_server_host = nullptr;
-#ifdef DCPOMATIC_OSX
-	wxChoice* _decklink_output = nullptr;
-	CheckBox* _decklink_dual_link = nullptr;
-#endif
 };
 
 
@@ -528,5 +438,10 @@ create_player_config_dialog()
 	e->AddPage(new preferences::LocationsPage(ps, border));
 	e->AddPage(new preferences::KeysPage(ps, border));
 	e->AddPage(new PlayerAdvancedPage(ps, border));
+	for (auto extension: PlayerExtensions::instance()->get()) {
+		if (auto page = extension->preferences_page(ps, border)) {
+			e->AddPage(page);
+		}
+	}
 	return e;
 }

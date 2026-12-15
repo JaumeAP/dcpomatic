@@ -215,9 +215,7 @@ Config::set_defaults()
 	_add_multiple_open_text_languages_to_isdcf_name = false;
 	_enable_player_http_server = false;
 	_player_http_server_port = 8080;
-	_player_atmos_server_host = boost::none;
-	_player_decklink_output = boost::none;
-	_player_decklink_dual_link = false;
+	_player_extension_settings.clear();
 	_relative_paths = false;
 	_layout_for_short_screen = false;
 
@@ -743,9 +741,22 @@ try
 	_add_multiple_open_text_languages_to_isdcf_name = f.optional_bool_child("AddMultipleOpenTextLanguagesToISDCFName").get_value_or(false);
 	_enable_player_http_server = f.optional_bool_child("EnablePlayerHTTPServer").get_value_or(false);
 	_player_http_server_port = f.optional_number_child<int>("PlayerHTTPServerPort").get_value_or(8080);
-	_player_atmos_server_host = f.optional_string_child("PlayerAtmosServerHost");
-	_player_decklink_output = f.optional_string_child("PlayerDeckLinkOutput");
-	_player_decklink_dual_link = f.optional_bool_child("PlayerDeckLinkDualLink").get_value_or(false);
+	_player_extension_settings.clear();
+	for (auto extension: f.node_children("PlayerExtension")) {
+		for (auto setting: extension->node_children("Setting")) {
+			_player_extension_settings[extension->string_attribute("Name")][setting->string_attribute("Name")] = setting->content();
+		}
+	}
+	/* The settings of the Atmos server and the Blackmagic output from before they were extensions */
+	if (auto host = f.optional_string_child("PlayerAtmosServerHost")) {
+		_player_extension_settings["atmos-server"]["host"] = *host;
+	}
+	if (auto device = f.optional_string_child("PlayerDeckLinkOutput")) {
+		_player_extension_settings["decklink"]["device"] = *device;
+	}
+	if (f.optional_bool_child("PlayerDeckLinkDualLink").get_value_or(false)) {
+		_player_extension_settings["decklink"]["dual-link"] = "1";
+	}
 	_relative_paths = f.optional_bool_child("RelativePaths").get_value_or(false);
 	_layout_for_short_screen = f.optional_bool_child("LayoutForShortScreen").get_value_or(false);
 
@@ -1239,23 +1250,17 @@ Config::write_config() const
 	cxml::add_text_child(root, "EnablePlayerHTTPServer", _enable_player_http_server ? "1" : "0");
 	/* [XML] PlayerHTTPServerPort Port to use for player HTTP server (if enabled) */
 	cxml::add_text_child(root, "PlayerHTTPServerPort", fmt::to_string(_player_http_server_port));
-	if (_player_atmos_server_host) {
-		/* [XML] PlayerAtmosServerHost Address that cinema processors reach this machine at, if the player should serve them
-		 * the Atmos of its DCPs (SMPTE ST 430-10 and ST 430-14); absent otherwise.
+	for (auto const& extension: _player_extension_settings) {
+		/* [XML:opt] PlayerExtension Settings of the player extension named by the Name attribute, one Setting
+		 * child (with a Name attribute) per setting.
 		 */
-		cxml::add_text_child(root, "PlayerAtmosServerHost", *_player_atmos_server_host);
-	}
-	if (_player_decklink_output) {
-		/* [XML] PlayerDeckLinkOutput Display name of the Blackmagic DeckLink device that the player also shows
-		 * its video on; absent otherwise.
-		 */
-		cxml::add_text_child(root, "PlayerDeckLinkOutput", *_player_decklink_output);
-	}
-	if (_player_decklink_dual_link) {
-		/* [XML] PlayerDeckLinkDualLink 1 if the Blackmagic DeckLink output should be dual-link SDI carrying 12-bit RGB;
-		 * absent otherwise.
-		 */
-		cxml::add_text_child(root, "PlayerDeckLinkDualLink", "1");
+		auto node = cxml::add_child(root, "PlayerExtension");
+		node->set_attribute("Name", extension.first);
+		for (auto const& setting: extension.second) {
+			auto child = cxml::add_child(node, "Setting");
+			child->set_attribute("Name", setting.first);
+			child->add_child_text(setting.second);
+		}
 	}
 	/* [XML] RelativePaths 1 to write relative paths to project metadata files, 0 to use absolute paths */
 	cxml::add_text_child(root, "RelativePaths", _relative_paths ? "1" : "0");
@@ -1329,6 +1334,40 @@ void
 Config::changed(Property what)
 {
 	Changed(what);
+}
+
+
+optional<string>
+Config::player_extension_setting(string const& extension, string const& key) const
+{
+	auto settings = _player_extension_settings.find(extension);
+	if (settings == _player_extension_settings.end()) {
+		return {};
+	}
+	auto value = settings->second.find(key);
+	if (value == settings->second.end()) {
+		return {};
+	}
+	return value->second;
+}
+
+
+void
+Config::set_player_extension_setting(string const& extension, string const& key, optional<string> value)
+{
+	if (player_extension_setting(extension, key) == value) {
+		return;
+	}
+
+	if (value) {
+		_player_extension_settings[extension][key] = *value;
+	} else {
+		_player_extension_settings[extension].erase(key);
+		if (_player_extension_settings[extension].empty()) {
+			_player_extension_settings.erase(extension);
+		}
+	}
+	changed();
 }
 
 void

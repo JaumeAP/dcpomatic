@@ -19,10 +19,10 @@
 */
 
 
+#include "decklink_frame.h"
 #include "decklink_output.h"
 #include "decklink-sdk/mac/DeckLinkAPI.h"
 #include "lib/dcpomatic_log.h"
-#include "lib/decklink_frame.h"
 #include "lib/film.h"
 #include "lib/player_video.h"
 #include "lib/util.h"
