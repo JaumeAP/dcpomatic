@@ -125,6 +125,10 @@ jobs:
           git clone https://github.com/JaumeAP/libdcp.git
           cd libdcp
           git checkout fbddf68e22630b0e3238e8d3d6927e5be3ef9839
+          # With --c++17 Xerces' XMLCh is char16_t, which a Windows wchar_t path does not convert
+          # to; both are 16-bit UTF-16 units on Windows.
+          sed -i 's|parser.parse(xml.c_str());|parser.parse(reinterpret_cast<XMLCh const*>(xml.c_str()));|' src/verify.cc
+          git diff --stat
           python waf configure --prefix=/ucrt64 --target-windows-64 --c++17 --check-cxx-compiler=g++ \
             --disable-tests --disable-benchmarks --disable-examples --disable-dumpimage
           python waf build
