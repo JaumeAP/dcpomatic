@@ -262,7 +262,7 @@ jobs:
           for t in dcpomatic2_player dcpomatic2_verifier; do
             ./dcpomatic-plus-windows/bin/$t.exe &
             pid=$!
-            sleep 20
+            /usr/bin/sleep 20
             if kill -0 $pid 2>/dev/null; then
               echo "$t started"
               taskkill //F //IM $t.exe || true
@@ -271,7 +271,9 @@ jobs:
             fi
           done
 
+      # Also when the start check fails, so that the package can be looked at
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: dcpomatic-plus-windows
           path: dcpomatic-plus-windows.zip
