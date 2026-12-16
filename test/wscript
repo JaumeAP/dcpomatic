@@ -220,6 +220,9 @@ def build(bld):
                  zipper_test.cc
                  """
 
+    if not bld.env.DISABLE_GUI and not bld.env.STATIC_DCPOMATIC:
+        obj.source += " player_extension_test.cc"
+
     if bld.env.TARGET_LINUX and bld.env.ENABLE_DISK:
         obj.source += " disk_writer_test.cc"
         obj.uselib += "LWEXT4 NANOMSG "

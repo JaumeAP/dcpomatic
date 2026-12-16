@@ -51,6 +51,7 @@
 #include "lib/filter.h"
 #include "lib/log.h"
 #include "lib/ratio.h"
+#include "lib/player_extension.h"
 #include "lib/util.h"
 #include <dcp/certificate_chain.h>
 #include <dcp/exceptions.h>
@@ -437,5 +438,10 @@ create_player_config_dialog()
 	e->AddPage(new preferences::LocationsPage(ps, border));
 	e->AddPage(new preferences::KeysPage(ps, border));
 	e->AddPage(new PlayerAdvancedPage(ps, border));
+	for (auto extension: PlayerExtensions::instance()->get()) {
+		if (auto page = extension->preferences_page(ps, border)) {
+			e->AddPage(page);
+		}
+	}
 	return e;
 }

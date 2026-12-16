@@ -52,6 +52,7 @@
 #include "lib/film.h"
 #include "lib/font_config.h"
 #include "lib/http_server.h"
+#include "lib/player_extension.h"
 #include "lib/image_jpeg.h"
 #include "lib/image_png.h"
 #include "lib/internal_player_server.h"
@@ -325,6 +326,10 @@ public:
 
 		setup_internal_player_server();
 		setup_http_server();
+		PlayerExtensions::instance()->load(PlayerExtensions::directory());
+		for (auto extension: PlayerExtensions::instance()->get()) {
+			extension->start(this, _viewer);
+		}
 
 		SetDropTarget(new DCPDropTarget(this));
 	}
@@ -596,6 +601,10 @@ public:
 		set_menu_sensitivity();
 
 		_controls->set_film(_film);
+
+		for (auto extension: PlayerExtensions::instance()->get()) {
+			extension->film_changed();
+		}
 	}
 
 	void set_audio_delay_from_config()
@@ -1208,6 +1217,9 @@ private:
 		update_from_config(prop);
 
 		setup_http_server();
+		for (auto extension: PlayerExtensions::instance()->get()) {
+			extension->config_changed();
+		}
 	}
 
 	void stop_http_server()
