@@ -53,7 +53,6 @@ def build(bld):
                  atmos_mxf_content_test.cc
                  atmos_reference_asset_test.cc
                  atmos_reference_signal_test.cc
-                 atmos_server_test.cc
                  atmos_test.cc
                  audio_analysis_test.cc
                  audio_buffers_test.cc
@@ -97,7 +96,6 @@ def build(bld):
                  dcdm_formats_test.cc
                  dcdm_round_trip_test.cc
                  dcp_subtitle_test.cc
-                 decklink_frame_test.cc
                  dpx_writer_test.cc
                  digest_test.cc
                  dkdm_recipient_list_test.cc
@@ -221,20 +219,6 @@ def build(bld):
                  wav_writer_test.cc
                  zipper_test.cc
                  """
-
-    # The parts of the player extensions that need no GUI, tested here without loading the extensions
-    obj.source += """
-                  ../src/extensions/atmos/acs_messages.cc
-                  ../src/extensions/atmos/atmos_server.cc
-                  ../src/extensions/atmos/aux_timeline.cc
-                  ../src/extensions/atmos/auxdata_http_server.cc
-                  ../src/extensions/atmos/auxdata_request.cc
-                  ../src/extensions/atmos/auxdata_server.cc
-                  ../src/extensions/atmos/dcs_server.cc
-                  ../src/extensions/decklink/decklink_frame.cc
-                  """
-    if not bld.env.DISABLE_GUI and not bld.env.STATIC_DCPOMATIC:
-        obj.source += " player_extension_test.cc"
 
     if bld.env.TARGET_LINUX and bld.env.ENABLE_DISK:
         obj.source += " disk_writer_test.cc"

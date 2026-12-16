@@ -186,7 +186,6 @@ sources = """
           passthrough_packet_queue.cc
           pixel_quanta.cc
           player.cc
-          player_extension.cc
           player_video.cc
           playlist.cc
           position_image.cc
@@ -298,8 +297,6 @@ def build(bld):
         obj.source += ' cross_osx.cc cross_unix.cc i18n_setup_osx.cc'
     if bld.env.TARGET_LINUX:
         obj.source += ' cross_linux.cc cross_unix.cc i18n_setup_linux.cc'
-        # For loading player extensions
-        obj.uselib += ' DL'
     if bld.env.STATIC_DCPOMATIC:
         obj.uselib += ' XMLPP'
 
