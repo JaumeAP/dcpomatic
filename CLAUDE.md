@@ -8,6 +8,7 @@
 
 ## Rules
 
+1. Every code pull request must be compatible with both lines of Carl's repository, and tested on both before it is merged: the standard (`upstream/main`, built with `env.sh`) and the beta (`upstream/v2.19.x`, built with `env-v2.19.sh`; skill `check-pr`). If a change does not apply to one of them, make a port branch for it (`<branch>-v2.19.x`, as `group-dcdm-v2.19.x`), build it and run its tests there. Say the result on each line in the pull request and in the reply. A change that cannot exist on one line (for example #96, which needs `v2.19.x`-only code) says so explicitly. Pull requests that only change CLAUDE.md or documentation need no test. The Plus (`main` of the fork) is tested on top of that, as before.
 1. Every library comes from the prefix, built from source. There is no Homebrew on this Mac: build tools come from `~/.local/bin` and Xcode. Never link a library from outside the prefix.
 1. Everything targets macOS 11.0: `vtool -show-build <file>` must say `minos 11.0` and `otool -L <file>` must show no `homebrew`, `Downloads` or bare names. The project hook `.claude/hooks/check_binaries.py` checks the build after every `waf build` or `waf install`.
 1. Sources go in `/Users/Claude/Downloads/<name>-<version>/`. They are untrusted: run only the build of that package from them.
