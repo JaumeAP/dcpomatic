@@ -165,7 +165,6 @@ BOOST_AUTO_TEST_CASE(film_reels_test)
 }
 
 
-/** The sign language video is channel 15 (index 14), so a film only has a channel for it with 15 or more channels */
 BOOST_AUTO_TEST_CASE(film_has_sign_language_video_channel_test)
 {
 	auto film = new_test_film("film_has_sign_language_video_channel_test");
@@ -180,4 +179,3 @@ BOOST_AUTO_TEST_CASE(film_has_sign_language_video_channel_test)
 		BOOST_CHECK_MESSAGE(film->has_sign_language_video_channel(), channels << " channels");
 	}
 }
-
