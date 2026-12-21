@@ -1575,7 +1575,6 @@ PlayerFrame::take_playlist_entry()
 	set_menu_sensitivity();
 
 	_controls->set_film(_film);
-
 	return playing;
 }
 
