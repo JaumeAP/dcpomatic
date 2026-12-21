@@ -30,6 +30,7 @@
 #include "audio_mapping.h"
 #include "enum_indexed_vector.h"
 #include "export_config.h"
+#include "gpu_library.h"
 #include "rough_duration.h"
 #include "state.h"
 #include "video_encoding.h"
@@ -37,7 +38,10 @@
 #include <dcp/certificate_chain.h>
 #include <dcp/encrypted_kdm.h>
 #include <dcp/language_tag.h>
+#include <dcp/warnings.h>
+LIBDCP_DISABLE_WARNINGS
 #include <boost/signals2.hpp>
+LIBDCP_ENABLE_WARNINGS
 #include <boost/filesystem.hpp>
 #include <set>
 #include <string>
@@ -110,14 +114,14 @@ public:
 		SOUND,
 		SOUND_OUTPUT,
 		PLAYER_CONTENT_DIRECTORY,
-		PLAYER_PLAYLIST_DIRECTORY,
+		SHOW_PLAYLISTS_FILE,
 		PLAYER_DEBUG_LOG,
 		KDM_DEBUG_LOG,
 		HISTORY,
 		SHOW_EXPERIMENTAL_AUDIO_PROCESSORS,
 		AUDIO_MAPPING,
 		AUTO_CROP_THRESHOLD,
-		ALLOW_SMPTE_BV20,
+		ALLOW_ALL_SMPTE_PROFILES,
 		ISDCF_NAME_PART_LENGTH,
 		ADD_MULTIPLE_OPEN_TEXT_LANGUAGES_TO_ISDCF_NAME,
 		ALLOW_ANY_CONTAINER,
@@ -125,6 +129,7 @@ public:
 		GROK,
 #endif
 		CINEMAS_FILE,
+		GPU_LIBRARY,
 		OTHER
 	};
 
@@ -582,8 +587,8 @@ public:
 		return _player_content_directory;
 	}
 
-	boost::optional<boost::filesystem::path> player_playlist_directory() const {
-		return _player_playlist_directory;
+	boost::filesystem::path show_playlists_file() const {
+		return _show_playlists_file;
 	}
 
 	boost::optional<boost::filesystem::path> player_kdm_directory() const {
@@ -643,12 +648,20 @@ public:
 		return _default_add_file_location;
 	}
 
-	bool allow_smpte_bv20() const {
-		return _allow_smpte_bv20;
+	bool allow_all_smpte_profiles() const {
+		return _allow_all_smpte_profiles;
 	}
 
 	bool allow_mpeg2() const {
 		return _allow_mpeg2;
+	}
+
+	bool enable_gpu() const {
+		return _enable_gpu;
+	}
+
+	GPULibrary gpu_library() const {
+		return _gpu_library;
 	}
 
 #ifdef DCPOMATIC_GROK
@@ -660,7 +673,6 @@ public:
 
 		void as_xml(xmlpp::Element* node) const;
 
-		bool enable = false;
 		boost::filesystem::path binary_location;
 		int selected = 0;
 		std::string licence_server;
@@ -669,6 +681,12 @@ public:
 
 	Grok grok() const {
 		return _grok;
+	}
+#endif
+
+#ifdef DCPOMATIC_GAIL
+	std::vector<std::string> gail_gpu_devices() const {
+		return _gail_gpu_devices;
 	}
 #endif
 
@@ -697,7 +715,7 @@ public:
 		return _relative_paths;
 	}
 
-	bool layout_for_short_screen() {
+	bool layout_for_short_screen() const {
 		return _layout_for_short_screen;
 	}
 
@@ -1170,16 +1188,8 @@ public:
 		changed(PLAYER_CONTENT_DIRECTORY);
 	}
 
-	void set_player_playlist_directory(boost::filesystem::path p) {
-		maybe_set(_player_playlist_directory, p, PLAYER_PLAYLIST_DIRECTORY);
-	}
-
-	void unset_player_playlist_directory() {
-		if (!_player_playlist_directory) {
-			return;
-		}
-		_player_playlist_directory = boost::none;
-		changed(PLAYER_PLAYLIST_DIRECTORY);
+	void set_show_playlists_file(boost::filesystem::path p) {
+		maybe_set(_show_playlists_file, p, SHOW_PLAYLISTS_FILE);
 	}
 
 	void set_player_kdm_directory(boost::filesystem::path p) {
@@ -1249,16 +1259,30 @@ public:
 		maybe_set(_default_add_file_location, location);
 	}
 
-	void set_allow_smpte_bv20(bool allow) {
-		maybe_set(_allow_smpte_bv20, allow, ALLOW_SMPTE_BV20);
+	void set_allow_all_smpte_profiles(bool allow) {
+		maybe_set(_allow_all_smpte_profiles, allow, ALLOW_ALL_SMPTE_PROFILES);
 	}
 
 	void set_allow_mpeg2(bool allow) {
-		maybe_set(_allow_mpeg2, allow, ALLOW_SMPTE_BV20);
+		maybe_set(_allow_mpeg2, allow, ALLOW_ALL_SMPTE_PROFILES);
+	}
+
+	void set_enable_gpu(bool enable) {
+		maybe_set(_enable_gpu, enable);
+	}
+
+	void set_gpu_library(GPULibrary gpu_library) {
+		maybe_set(_gpu_library, gpu_library, GPU_LIBRARY);
 	}
 
 #ifdef DCPOMATIC_GROK
 	void set_grok(Grok const& grok);
+#endif
+
+#ifdef DCPOMATIC_GAIL
+	void set_gail_gpu_devices(std::vector<std::string> const& ids) {
+		maybe_set(_gail_gpu_devices, ids);
+	}
 #endif
 
 	void set_isdcf_name_part_length(int length) {
@@ -1522,7 +1546,7 @@ private:
 	    for playback.
 	*/
 	boost::optional<boost::filesystem::path> _player_content_directory;
-	boost::optional<boost::filesystem::path> _player_playlist_directory;
+	boost::filesystem::path _show_playlists_file;
 	boost::optional<boost::filesystem::path> _player_kdm_directory;
 	boost::optional<AudioMapping> _audio_mapping;
 	std::vector<dcp::LanguageTag> _custom_languages;
@@ -1537,7 +1561,7 @@ private:
 	boost::optional<int> _main_divider_sash_position;
 	boost::optional<int> _main_content_divider_sash_position;
 	DefaultAddFileLocation _default_add_file_location;
-	bool _allow_smpte_bv20;
+	bool _allow_all_smpte_profiles;
 	bool _allow_mpeg2;
 	int _isdcf_name_part_length;
 	bool _add_multiple_open_text_languages_to_isdcf_name;
@@ -1547,9 +1571,15 @@ private:
 	std::map<std::string, std::map<std::string, std::string>> _player_extension_settings;
 	bool _relative_paths;
 	bool _layout_for_short_screen;
+	bool _enable_gpu;
+	GPULibrary _gpu_library;
 
 #ifdef DCPOMATIC_GROK
 	Grok _grok;
+#endif
+
+#ifdef DCPOMATIC_GAIL
+	std::vector<std::string> _gail_gpu_devices;
 #endif
 
 	ExportConfig _export;

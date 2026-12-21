@@ -138,6 +138,7 @@ setup_test_config()
 	Config::instance()->set_dcp_asset_filename_format(dcp::NameFormat("%t"));
 	Config::instance()->set_cinemas_file(boost::filesystem::current_path() / "build/test/cinemas.sqlite3");
 	Config::instance()->set_dkdm_recipients_file("build/test/dkdm_recipients.sqlite3");
+	Config::instance()->set_enable_gpu(false);
 }
 
 
@@ -156,6 +157,9 @@ struct TestConfig
 	TestConfig()
 	{
 		running_tests = true;
+#ifdef DCPOMATIC_WINDOWS
+		program_name = "build/test/unit-tests.exe";
+#endif
 		State::override_path = "build/test/state";
 		boost::filesystem::remove_all(*State::override_path);
 
@@ -827,7 +831,7 @@ void
 check_ffmpeg(boost::filesystem::path ref, boost::filesystem::path check, float audio_tolerance)
 {
 	int const r = system(fmt::format("ffcmp -t {} {} {}", audio_tolerance, ref.string(), check.string()).c_str());
-	BOOST_REQUIRE_EQUAL(WEXITSTATUS(r), 0);
+	BOOST_REQUIRE_MESSAGE(WEXITSTATUS(r) == 0, ref.string() << " did not match " << check.string());
 }
 
 

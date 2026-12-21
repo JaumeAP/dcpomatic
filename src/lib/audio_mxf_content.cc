@@ -146,11 +146,11 @@ channels_with_samples(dcp::SoundAsset const& asset, shared_ptr<Job> job)
 
 
 void
-AudioMXFContent::examine(shared_ptr<const Film> film, shared_ptr<Job> job, bool tolerant)
+AudioMXFContent::examine(shared_ptr<Job> job, bool tolerant)
 {
 	job->set_progress_unknown();
 
-	Content::examine(film, job, tolerant);
+	Content::examine(job, tolerant);
 
 	dcp::SoundAsset asset(path(0));
 	if (asset.encrypted()) {
@@ -189,16 +189,25 @@ AudioMXFContent::examine(shared_ptr<const Film> film, shared_ptr<Job> job, bool 
 	}
 
 	audio->set_stream(stream);
-	auto mapping = stream->mapping();
+}
+
+
+void
+AudioMXFContent::prepare_for_add_to_film(shared_ptr<const Film> film)
+{
+	boost::mutex::scoped_lock lm(_mutex);
+
+	auto mapping = audio->stream()->mapping();
 	mapping.make_default(film ? film->audio_processor() : nullptr);
 	/* Channels with no sound are left unmapped */
-	for (size_t input = 0; input < with_sound.size(); ++input) {
-		if (!with_sound[input]) {
+	for (size_t input = 0; input < _channels_with_sound.size(); ++input) {
+		if (!_channels_with_sound[input]) {
 			mapping.unmap_input(input);
 		}
 	}
-	stream->set_mapping(mapping);
+	audio->stream()->set_mapping(mapping);
 }
+
 
 
 string

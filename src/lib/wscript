@@ -105,6 +105,7 @@ sources = """
           encode_server.cc
           encode_server_finder.cc
           encoded_log_entry.cc
+          encoder_http_server.cc
           environment_info.cc
           event_history.cc
           examine_content_job.cc
@@ -141,6 +142,7 @@ sources = """
           font_id_map.cc
           frame_interval_checker.cc
           frame_rate_change.cc
+          gpu_library.cc
           guess_crop.cc
           hints.cc
           http_server.cc
@@ -165,7 +167,6 @@ sources = """
           j2k_encoder.cc
           j2k_encoder_thread.cc
           j2k_sync_encoder_thread.cc
-          json_server.cc
           kdm_cli.cc
           kdm_recipient.cc
           kdm_with_metadata.cc
@@ -187,6 +188,7 @@ sources = """
           pixel_quanta.cc
           player.cc
           player_extension.cc
+          player_http_server.cc
           player_video.cc
           playlist.cc
           position_image.cc
@@ -200,6 +202,7 @@ sources = """
           remote_j2k_encoder_thread.cc
           resampler.cc
           resolution.cc
+          response.cc
           rgba.cc
           rng.cc
           scoped_temporary.cc
@@ -209,10 +212,12 @@ sources = """
           send_notification_email_job.cc
           send_problem_report_job.cc
           server.cc
+          show_playlist_content_store.cc
+          show_playlist_entry.cc
+          show_playlist_list.cc
+          show_playlist.cc
           shuffler.cc
           state.cc
-          spl.cc
-          spl_entry.cc
           sqlite_database.cc
           sqlite_statement.cc
           sqlite_table.cc
@@ -274,7 +279,7 @@ def build(bld):
                  BOOST_FILESYSTEM BOOST_THREAD BOOST_DATETIME BOOST_SIGNALS2 BOOST_REGEX BOOST_PROCESS
                  SAMPLERATE POSTPROC TIFF SSH DCP CXML GLIB LZMA XMLPP
                  CURL ZIP BZ2 FONTCONFIG PANGOMM CAIROMM XMLSEC SUB ICU NETTLE PNG JPEG LEQM_NRT
-                 LIBZ SQLITE3 TTF OPENJPEG
+                 LIBZ SQLITE3 TTF OPENJPEG JSON
                  """
 
     if bld.env.TARGET_OSX:
@@ -290,6 +295,10 @@ def build(bld):
 
     if bld.env.ENABLE_GROK:
         obj.source += ' grok_j2k_encoder_thread.cc grok/util.cc'
+
+    if bld.env.ENABLE_GAIL:
+        obj.uselib += ' GAIL CUDART12 CUDART13'
+        obj.source += ' gail_j2k_encoder_thread.cc'
 
     if bld.env.TARGET_WINDOWS_64 or bld.env.TARGET_WINDOWS_32:
         obj.uselib += ' WINSOCK2 DBGHELP SHLWAPI MSWSOCK BOOST_LOCALE SETUPAPI OLE32 UUID'

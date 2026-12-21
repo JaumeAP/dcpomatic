@@ -30,6 +30,7 @@
 
 
 #include "change_signaller.h"
+#include "dcp_content.h"
 #include "dcp_text_track.h"
 #include "dcpomatic_time.h"
 #include "enum_indexed_vector.h"
@@ -41,21 +42,21 @@
 #include "resolution.h"
 #include "signaller.h"
 #include "territory_type.h"
-#include "transcode_job.h"
 #include "types.h"
-#include "util.h"
 #include "video_encoding.h"
 #include <dcp/cpl_summary.h>
+#include <dcp/decrypted_kdm.h>
 #include <dcp/encrypted_kdm.h>
 #include <dcp/file.h>
 #include <dcp/key.h>
 #include <dcp/language_tag.h>
+#include <dcp/profile.h>
 #include <dcp/rating.h>
 #include <dcp/types.h>
 #include <boost/filesystem.hpp>
+LIBDCP_DISABLE_WARNINGS
 #include <boost/signals2.hpp>
-#include <boost/thread.hpp>
-#include <boost/thread/mutex.hpp>
+LIBDCP_ENABLE_WARNINGS
 #include <inttypes.h>
 #include <string>
 #include <vector>
@@ -280,8 +281,8 @@ public:
 		return _video_encoding;
 	}
 
-	bool limit_to_smpte_bv20() const {
-		return _limit_to_smpte_bv20;
+	dcp::Profile smpte_profile() const {
+		return _smpte_profile;
 	}
 
 	AudioProcessor const * audio_processor() const {
@@ -304,8 +305,14 @@ public:
 		return _context_id;
 	}
 
-	bool reencode_j2k() const {
-		return _reencode_j2k;
+	enum class ReuseBehaviour {
+		RE_ENCODE, ///< decode and re-encode J2K data, then put in a MXF
+		RE_WRAP,   ///< keep the old J2K data but re-wrap it in a new MXF
+		COPY,      ///< copy assets where possible, otherwise re-wrap
+	};
+
+	ReuseBehaviour reuse_behaviour() const {
+		return _reuse_behaviour;
 	}
 
 	typedef std::map<dcp::Marker, dcpomatic::DCPTime> Markers;
@@ -424,12 +431,12 @@ public:
 	void set_sequence(bool);
 	void set_interop(bool interop, bool user_explicit = true);
 	void set_video_encoding(VideoEncoding encoding);
-	void set_limit_to_smpte_bv20(bool);
+	void set_smpte_profile(dcp::Profile profile);
 	void set_audio_processor(AudioProcessor const * processor);
 	void set_reel_type(ReelType);
 	void set_reel_length(int64_t);
 	void set_custom_reel_boundaries(std::vector<dcpomatic::DCPTime> boundaries);
-	void set_reencode_j2k(bool);
+	void set_reuse_behaviour(ReuseBehaviour behaviour);
 	void set_marker(dcp::Marker type, dcpomatic::DCPTime time);
 	void unset_marker(dcp::Marker type);
 	void clear_markers();
@@ -466,6 +473,8 @@ public:
 	std::vector<RememberedAsset> read_remembered_assets() const;
 	void write_remembered_assets(std::vector<RememberedAsset> const& assets) const;
 	std::string video_identifier() const;
+
+	std::vector<DCPAsset> reusable_dcp_assets() const;
 
 	boost::filesystem::path info_file(dcpomatic::DCPTimePeriod p) const;
 
@@ -562,14 +571,14 @@ private:
 	bool _sequence;
 	bool _interop;
 	VideoEncoding _video_encoding;
-	bool _limit_to_smpte_bv20;
+	dcp::Profile _smpte_profile;
 	AudioProcessor const * _audio_processor;
 	ReelType _reel_type;
 	/** Desired reel length in bytes, if _reel_type == BY_LENGTH */
 	int64_t _reel_length;
 	/** Reel boundaries (excluding those at the start and end, sorted in ascending order) if _reel_type == CUSTOM */
 	std::vector<dcpomatic::DCPTime> _custom_reel_boundaries;
-	bool _reencode_j2k;
+	ReuseBehaviour _reuse_behaviour;
 	/** true if the user has ever explicitly set the video frame rate of this film */
 	bool _user_explicit_video_frame_rate;
 	bool _user_explicit_container;

@@ -74,6 +74,7 @@ def options(opt):
     opt.add_option('--workaround-mutter', action='store_true', default=False, help='work around window maximising bug on (e.g.) Ubuntu 24.04')
     opt.add_option('--use-lld',           action='store_true', default=False, help='use lld linker')
     opt.add_option('--enable-disk',       action='store_true', default=False, help='build dcpomatic2_disk tool; requires Boost process, lwext4 and nanomsg libraries')
+    opt.add_option('--enable-gail',       action='store_true', default=False, help='build with support for gail J2K encoder')
     opt.add_option('--enable-grok',       action='store_true', default=False, help='build with support for grok J2K encoder')
     opt.add_option('--warnings-are-errors', action='store_true', default=False, help='build with -Werror')
     opt.add_option('--wx-config',         help='path to wx-config')
@@ -90,16 +91,10 @@ def configure(conf):
 
     if vars(conf.options)['c++17']:
         cpp_std = '17'
-        conf.env.XMLPP_API = '4.0'
-        conf.env.PANGOMM_API = '2.48'
-        conf.env.CAIROMM_API = '1.16'
-        conf.env.GLIBMM_API = '2.68'
+        try_xmlpp_api = ['5.0', '4.0']
     else:
         cpp_std = '11'
-        conf.env.XMLPP_API = '2.6'
-        conf.env.PANGOMM_API = '1.4'
-        conf.env.CAIROMM_API = '1.0'
-        conf.env.GLIBMM_API = '2.4'
+        try_xmlpp_api = ['2.6']
 
     # Save conf.options that we need elsewhere in conf.env
     conf.env.DISABLE_GUI = conf.options.disable_gui
@@ -112,6 +107,7 @@ def configure(conf):
     conf.env.DEBUG = conf.options.enable_debug
     conf.env.STATIC_DCPOMATIC = conf.options.static_dcpomatic
     conf.env.ENABLE_DISK = conf.options.enable_disk
+    conf.env.ENABLE_GAIL = conf.options.enable_gail
     conf.env.ENABLE_GROK = conf.options.enable_grok
     if conf.options.destdir == '':
         conf.env.INSTALL_PREFIX = conf.options.prefix
@@ -174,6 +170,9 @@ def configure(conf):
     if conf.options.enable_disk:
         conf.env.append_value('CXXFLAGS', '-DDCPOMATIC_DISK')
 
+    if conf.options.enable_gail:
+        conf.env.append_value('CXXFLAGS', '-DDCPOMATIC_GAIL')
+
     if conf.options.enable_grok:
         conf.env.append_value('CXXFLAGS', '-DDCPOMATIC_GROK')
 
@@ -206,6 +205,10 @@ def configure(conf):
         conf.env.append_value('CXXFLAGS', '-DBOOST_USE_WINDOWS_H')
         conf.env.append_value('CXXFLAGS', '-DBOOST_THREAD_PROVIDES_GENERIC_SHARED_MUTEX_ON_WIN')
         conf.env.append_value('CXXFLAGS', '-Wcast-align')
+        conf.env.append_value('CXXFLAGS', '-DUNICODE=1')
+        conf.env.append_value('CXXFLAGS', '-D_UNICODE=1')
+        # The v2.19.x boost needs this
+        conf.env.append_value('CXXFLAGS', '-D_WIN32_WINNT=0x0602')
         wxrc = os.popen('wx-config --rescomp').read().split()[1:]
         conf.env.append_value('WINRCFLAGS', wxrc)
         if conf.options.enable_debug:
@@ -349,10 +352,18 @@ def configure(conf):
                    )
 
     conf.check_cfg(package='fontconfig', args='--cflags --libs', uselib_store='FONTCONFIG', mandatory=True)
-    conf.check_cfg(package='pangomm-' + conf.env.PANGOMM_API, args='--cflags --libs', uselib_store='PANGOMM', mandatory=True)
-    conf.check_cfg(package='cairomm-' + conf.env.CAIROMM_API, args='--cflags --libs', uselib_store='CAIROMM', mandatory=True)
+    for api in ('2.48', '1.4'):
+        if conf.check_cfg(package='pangomm-' + api, args='--cflags --libs', uselib_store='PANGOMM', mandatory=api == '1.4'):
+            break
+    for api in ('1.16', '1.0'):
+        if conf.check_cfg(package='cairomm-' + api, args='--cflags --libs', uselib_store='CAIROMM', mandatory=api == '1.0'):
+            break
     conf.check_cfg(package='leqm_nrt', args='--cflags --libs', uselib_store='LEQM_NRT', mandatory=True)
     conf.check_cfg(package='libttf-1.0', args='--cflags --libs', uselib_store='TTF', mandatory=True)
+    if conf.options.enable_gail:
+        conf.check_cfg(package='gail', args='--cflags --libs', uselib_store='GAIL', mandatory=True)
+        conf.check_cfg(package='cudart-12.9', args='--cflags --libs', uselib_store='CUDART12', mandatory=False)
+        conf.check_cfg(package='cudart-13.5', args='--cflags --libs', uselib_store='CUDART13', mandatory=False)
 
     if conf.options.static_cxml:
         conf.check_cfg(package='libcxml', args='libcxml >= 0.17.0 --cflags', uselib_store='CXML', mandatory=True)
@@ -377,6 +388,11 @@ def configure(conf):
                       lib='ssh',
                       uselib_store='SSH')
 
+    for api in ('2.68', '2.4'):
+        if conf.check_cfg(package='glibmm-' + api, mandatory=api == '2.4'):
+            conf.env.GLIBMM_API = api
+            break
+
     if conf.options.static_dcp:
         check_via_pkg_config(conf, 'libdcp-1.0', 'DCP', mandatory=True, static=True, minimum_version=libdcp_version)
         conf.env.DEFINES_DCP = [f.replace('\\', '') for f in conf.env.DEFINES_DCP]
@@ -395,10 +411,20 @@ def configure(conf):
         conf.env.DEFINES_SUB = [f.replace('\\', '') for f in conf.env.DEFINES_SUB]
 
     if conf.options.static_xmlpp:
+        for api in try_xmlpp_api:
+            if conf.check_cfg(package='libxml++' + api):
+                conf.env.XMLPP_API = api
+                break
         conf.env.STLIB_XMLPP = ['xml++-' + conf.env.XMLPP_API]
         conf.env.LIB_XMLPP = ['xml2']
     else:
-        conf.check_cfg(package='libxml++-' + conf.env.XMLPP_API, args='--cflags --libs', uselib_store='XMLPP', mandatory=True)
+        for api in try_xmlpp_api:
+            if conf.check_cfg(package='libxml++-' + api, args='--cflags --libs', uselib_store='XMLPP', mandatory=api == try_xmlpp_api[-1]):
+                conf.env.XMLPP_API = api
+                break
+
+    if conf.env.XMLPP_API == '5.0':
+        conf.env.append_value('CXXFLAGS', ['-DDCPOMATIC_XMLPP_5'])
 
     if conf.options.static_xmlsec:
         if conf.check_cxx(lib='xmlsec1-openssl', mandatory=False):
@@ -445,7 +471,7 @@ def configure(conf):
             conf.env.LIB_NANOMSG.append('anl')
 
     if conf.options.static_ffmpeg:
-        names = ['avformat', 'avfilter', 'avcodec', 'avutil', 'swscale', 'postproc', 'swresample']
+        names = ['avformat', 'avfilter', 'avcodec', 'avutil', 'swscale', 'swresample']
         for name in names:
             static = subprocess.Popen(shlex.split('pkg-config --static --libs lib%s' % name), stdout=subprocess.PIPE).communicate()[0].decode('utf-8')
             libs = []
@@ -473,10 +499,6 @@ def configure(conf):
         conf.check_cfg(package='libavcodec', args='--cflags --libs', uselib_store='AVCODEC', mandatory=True)
         conf.check_cfg(package='libavutil', args='--cflags --libs', uselib_store='AVUTIL', mandatory=True)
         conf.check_cfg(package='libswscale', args='--cflags --libs', uselib_store='SWSCALE', mandatory=True)
-        # Use a lack of libpostproc as a sign that we are on FFmpeg 8
-        # We need this check while we're using ffmpeg 7 and arch already switched to 8
-        if conf.check_cfg(package='libpostproc', args='--cflags --libs', uselib_store='POSTPROC', mandatory=False) is None:
-            conf.env.append_value('CXXFLAGS', '-DDCPOMATIC_FFMPEG_8')
 
         conf.check_cfg(package='libswresample', args='--cflags --libs', uselib_store='SWRESAMPLE', mandatory=True)
 
@@ -591,6 +613,7 @@ def configure(conf):
                        uselib_store='BOOST_DATETIME')
 
         conf.check_cxx(fragment="""
+                   _Pragma("GCC diagnostic ignored \\"-Wunused-parameter\\"")
     			    #include <boost/signals2.hpp>\n
     			    int main() { boost::signals2::signal<void (int)> x; }\n
 			    """,
@@ -640,6 +663,7 @@ def configure(conf):
                            """,
                        msg='Checking for boost::asio::io_context',
                        define_name='DCPOMATIC_HAVE_BOOST_ASIO_IO_CONTEXT',
+                       lib='ws2_32' if conf.env.TARGET_WINDOWS_64 or conf.env.TARGET_WINDOWS_32 else '',
                        mandatory=False)
 
         conf.check_cxx(fragment="""
@@ -648,6 +672,7 @@ def configure(conf):
                            """,
                        msg='Checking for boost::asio::ip::basic_resolver_results',
                        define_name='DCPOMATIC_HAVE_BOOST_ASIO_IP_BASIC_RESOLVER_RESULTS',
+                       lib='ws2_32' if conf.env.TARGET_WINDOWS_64 or conf.env.TARGET_WINDOWS_32 else '',
                        mandatory=False)
 
         conf.check_cxx(fragment="""
@@ -676,6 +701,14 @@ def configure(conf):
                    uselib='SQLITE3',
                    define_name="DCPOMATIC_HAVE_SQLITE3_PREPARE_V3",
                    mandatory=False)
+
+    conf.check_cxx(fragment="""
+                       #include <nlohmann/json.hpp>
+                       int main() { nlohmann::json json; return 0; }
+                       """,
+                   msg='Checking for nlohmann json',
+                   uselib='JSON',
+                   mandatory=True)
 
 
     # Other stuff
@@ -738,8 +771,6 @@ def build(bld):
         ):
             bld.add_manual_dependency(bld.path.find_node(dep), bld.path.find_node('src/lib/grok/context.h'))
             bld.add_manual_dependency(bld.path.find_node(dep), bld.path.find_node('src/lib/grok/messenger.h'))
-
-        bld.add_manual_dependency(bld.path.find_node('src/wx/full_config_dialog.cc'), bld.path.find_node('src/wx/grok/gpu_config_panel.h'))
 
     bld.recurse('src')
     bld.recurse('graphics')
