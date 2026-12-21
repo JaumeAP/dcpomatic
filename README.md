@@ -23,17 +23,17 @@ Subtitles, DKDMs, Atmos hints, channels and listening to HI and VI:
 3. [#70](https://github.com/cth103/dcpomatic/pull/70): Carl has taken this one (a 7.1 sound file goes to the right
    speakers, including the rear ones, and the project gets 12 channels) in his own way, so the Plus now uses his
    code for it.
-4. [#72](https://github.com/cth103/dcpomatic/pull/72): warns about 6 and 8 channel files whose layout is not one
-   that cinemas use.
-5. [#97](https://github.com/cth103/dcpomatic/pull/97): `View -> Audio` in the player and the main window lets you
-   listen to the HI or VI track on its own, to check that it is the right one and in sync. Each choice is only
-   enabled when the film really has that track.
+4. [#72](https://github.com/cth103/dcpomatic/pull/72): the warning about 6 and 8 channel files whose layout is not one
+   that cinemas use is no longer here; it lives in the Pro.
+5. [#97](https://github.com/cth103/dcpomatic/pull/97): listening to the HI or VI track on its own from
+   `View -> Audio` is no longer here; it lives in the Pro.
 6. [#99](https://github.com/cth103/dcpomatic/pull/99): a VF that refers to its OV's closed captions no longer writes
    them twice (which made an invalid DCP), and so also gets its own empty open subtitle track.
 
 Sound MXF files added on their own (Carl has taken the first two parts as `AudioMXFContent`):
 
-7. [#75](https://github.com/cth103/dcpomatic/pull/75): only the channels that have sound are mapped.
+7. [#75](https://github.com/cth103/dcpomatic/pull/75): mapping only the channels that have sound is no longer here;
+   it lives in the Pro.
 
 Two pieces of code with no user in this tree yet (closed pull requests, kept with their tests; the DCDM export and import
 that used them live in the Pro):
