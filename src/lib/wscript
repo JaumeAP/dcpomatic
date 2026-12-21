@@ -30,7 +30,6 @@ sources = """
           atmos_decoder.cc
           atmos_metadata.cc
           atmos_mxf_decoder.cc
-          atmos_reference_signal.cc
           audio_analyser.cc
           audio_analysis.cc
           audio_buffers.cc
@@ -70,21 +69,16 @@ sources = """
           cross_common.cc
           curl_uploader.cc
           datasat_ap2x.cc
-          dcdm_audio_layout.cc
           dcp_content.cc
           dcp_content_type.cc
-          dcdm_quality.cc
           dcp_decoder.cc
           dcp_examiner.cc
           dcp_digest_file.cc
           dcp_film_encoder.cc
-          dcdm_film_encoder.cc
-          dcdm_import.cc
           dcp_subtitle.cc
           dcp_subtitle_content.cc
           dcp_subtitle_decoder.cc
           dcp_text_track.cc
-          dcdm_j2k_writer.cc
           dcp_transcode_job.cc
           dcp_video.cc
           dcpomatic_log.cc
@@ -98,13 +92,13 @@ sources = """
           dkdm_recipient_list.cc
           dkdm_wrapper.cc
           dolby_cp750.cc
-          dpx_writer.cc
           email.cc
           empty.cc
           encode_cli.cc
           encode_server.cc
           encode_server_finder.cc
           encoded_log_entry.cc
+          encoder_http_server.cc
           environment_info.cc
           event_history.cc
           examine_content_job.cc
@@ -141,12 +135,12 @@ sources = """
           font_id_map.cc
           frame_interval_checker.cc
           frame_rate_change.cc
+          gpu_library.cc
           guess_crop.cc
           hints.cc
           http_server.cc
           id.cc
           internet.cc
-          certificate_download.cc
           image.cc
           image_content.cc
           image_decoder.cc
@@ -165,7 +159,6 @@ sources = """
           j2k_encoder.cc
           j2k_encoder_thread.cc
           j2k_sync_encoder_thread.cc
-          json_server.cc
           kdm_cli.cc
           kdm_recipient.cc
           kdm_with_metadata.cc
@@ -186,7 +179,7 @@ sources = """
           passthrough_packet_queue.cc
           pixel_quanta.cc
           player.cc
-          player_extension.cc
+          player_http_server.cc
           player_video.cc
           playlist.cc
           position_image.cc
@@ -200,6 +193,7 @@ sources = """
           remote_j2k_encoder_thread.cc
           resampler.cc
           resolution.cc
+          response.cc
           rgba.cc
           rng.cc
           scoped_temporary.cc
@@ -209,10 +203,12 @@ sources = """
           send_notification_email_job.cc
           send_problem_report_job.cc
           server.cc
+          show_playlist_content_store.cc
+          show_playlist_entry.cc
+          show_playlist_list.cc
+          show_playlist.cc
           shuffler.cc
           state.cc
-          spl.cc
-          spl_entry.cc
           sqlite_database.cc
           sqlite_statement.cc
           sqlite_table.cc
@@ -274,7 +270,7 @@ def build(bld):
                  BOOST_FILESYSTEM BOOST_THREAD BOOST_DATETIME BOOST_SIGNALS2 BOOST_REGEX BOOST_PROCESS
                  SAMPLERATE POSTPROC TIFF SSH DCP CXML GLIB LZMA XMLPP
                  CURL ZIP BZ2 FONTCONFIG PANGOMM CAIROMM XMLSEC SUB ICU NETTLE PNG JPEG LEQM_NRT
-                 LIBZ SQLITE3 TTF OPENJPEG
+                 LIBZ SQLITE3 TTF JSON
                  """
 
     if bld.env.TARGET_OSX:
@@ -291,6 +287,10 @@ def build(bld):
     if bld.env.ENABLE_GROK:
         obj.source += ' grok_j2k_encoder_thread.cc grok/util.cc'
 
+    if bld.env.ENABLE_GAIL:
+        obj.uselib += ' GAIL CUDART12 CUDART13'
+        obj.source += ' gail_j2k_encoder_thread.cc'
+
     if bld.env.TARGET_WINDOWS_64 or bld.env.TARGET_WINDOWS_32:
         obj.uselib += ' WINSOCK2 DBGHELP SHLWAPI MSWSOCK BOOST_LOCALE SETUPAPI OLE32 UUID'
         obj.source += ' cross_windows.cc i18n_setup_windows.cc'
@@ -298,8 +298,6 @@ def build(bld):
         obj.source += ' cross_osx.cc cross_unix.cc i18n_setup_osx.cc'
     if bld.env.TARGET_LINUX:
         obj.source += ' cross_linux.cc cross_unix.cc i18n_setup_linux.cc'
-        # For loading player extensions
-        obj.uselib += ' DL'
     if bld.env.STATIC_DCPOMATIC:
         obj.uselib += ' XMLPP'
 

@@ -60,7 +60,6 @@
 #include "wx/wx_util.h"
 #include "wx/wx_variant.h"
 #include "lib/analytics.h"
-#include "lib/atmos_content.h"
 #include "lib/audio_content.h"
 #include "lib/check_content_job.h"
 #include "lib/cinema.h"
@@ -70,8 +69,6 @@
 #include "lib/content_factory.h"
 #include "lib/cross.h"
 #include "lib/cross.h"
-#include "lib/dcdm_film_encoder.h"
-#include "lib/dcdm_quality.h"
 #include "lib/dcp_content.h"
 #include "lib/dcp_transcode_job.h"
 #include "lib/dcpomatic_log.h"
@@ -108,7 +105,6 @@
 #include <dcp/scope_guard.h>
 #include <dcp/warnings.h>
 LIBDCP_DISABLE_WARNINGS
-#include <wx/choicdlg.h>
 #include <wx/cmdline.h>
 #include <wx/generic/aboutdlgg.h>
 #include <wx/preferences.h>
@@ -222,7 +218,6 @@ private:
 #define NEEDS_CLIPBOARD               0x40
 #define NEEDS_ENCRYPTION              0x80
 #define NEEDS_DCP_CONTENT             0x100
-#define NEEDS_DCDM_QUALITY            0x200
 
 
 map<wxMenuItem*, int> menu_items;
@@ -248,16 +243,10 @@ enum {
 	ID_jobs_export_video_file,
 	ID_jobs_export_audio_file,
 	ID_jobs_export_subtitles,
-	ID_jobs_export_dcdm,
 	ID_jobs_send_dcp_to_tms,
 	ID_jobs_show_dcp,
 	ID_jobs_open_dcp_in_player,
 	ID_view_closed_captions,
-	ID_view_audio,
-	ID_view_audio_main,
-	ID_view_audio_hi,
-	ID_view_audio_vi,
-	ID_view_audio_atmos_reference,
 	ID_view_video_waveform,
 	ID_tools_version_file,
 	ID_tools_hints,
@@ -342,7 +331,6 @@ public:
 #endif
 
 		_config_changed_connection = Config::instance()->Changed.connect(boost::bind(&DOMFrame::config_changed, this, _1));
-		_dkdms_changed_connection = Config::instance()->DKDMsChangedByOtherProgram.connect(boost::bind(&DOMFrame::dkdms_changed_by_other_program, this));
 		config_changed(Config::OTHER);
 
 		_analytics_message_connection = Analytics::instance()->Message.connect(boost::bind(&DOMFrame::analytics_message, this, _1, _2));
@@ -368,15 +356,10 @@ public:
 		Bind(wxEVT_MENU, boost::bind(&DOMFrame::jobs_export_video_file, this),  ID_jobs_export_video_file);
 		Bind(wxEVT_MENU, boost::bind(&DOMFrame::jobs_export_audio_file, this),  ID_jobs_export_audio_file);
 		Bind(wxEVT_MENU, boost::bind(&DOMFrame::jobs_export_subtitles, this),   ID_jobs_export_subtitles);
-		Bind(wxEVT_MENU, boost::bind(&DOMFrame::jobs_export_dcdm, this),        ID_jobs_export_dcdm);
 		Bind(wxEVT_MENU, boost::bind(&DOMFrame::jobs_send_dcp_to_tms, this),    ID_jobs_send_dcp_to_tms);
 		Bind(wxEVT_MENU, boost::bind(&DOMFrame::jobs_show_dcp, this),           ID_jobs_show_dcp);
 		Bind(wxEVT_MENU, boost::bind(&DOMFrame::jobs_open_dcp_in_player, this), ID_jobs_open_dcp_in_player);
 		Bind(wxEVT_MENU, boost::bind(&DOMFrame::view_closed_captions, this),    ID_view_closed_captions);
-		Bind(wxEVT_MENU, boost::bind(&DOMFrame::view_audio_changed, this),      ID_view_audio_main);
-		Bind(wxEVT_MENU, boost::bind(&DOMFrame::view_audio_changed, this),      ID_view_audio_hi);
-		Bind(wxEVT_MENU, boost::bind(&DOMFrame::view_audio_changed, this),      ID_view_audio_vi);
-		Bind(wxEVT_MENU, boost::bind(&DOMFrame::view_audio_changed, this),      ID_view_audio_atmos_reference);
 		Bind(wxEVT_MENU, boost::bind(&DOMFrame::view_video_waveform, this),     ID_view_video_waveform);
 		Bind(wxEVT_MENU, boost::bind(&DOMFrame::tools_version_file, this),      ID_tools_version_file);
 		Bind(wxEVT_MENU, boost::bind(&DOMFrame::tools_hints, this),             ID_tools_hints);
@@ -539,7 +522,6 @@ public:
 	{
 		_film = film;
 		_film_viewer.set_film(_film);
-		update_view_audio_menu();
 		_film_editor->set_film(_film);
 		_controls->set_film(_film);
 		_video_waveform_dialog.reset();
@@ -549,7 +531,6 @@ public:
 		}
 		if (_film) {
 			_film->Change.connect(boost::bind(&DOMFrame::film_change, this, _1));
-			_film->ContentChange.connect(boost::bind(&DOMFrame::film_content_change, this, _1, _2));
 			_film->Message.connect(boost::bind(&DOMFrame::film_message, this, _1));
 			_film->DirtyChange.connect(boost::bind(&DOMFrame::set_title, this));
 			dcpomatic_log = _film->log();
@@ -583,7 +564,6 @@ private:
 	{
 		if (type == ChangeType::DONE) {
 			set_menu_sensitivity();
-			update_view_audio_menu();
 		}
 	}
 
@@ -1112,46 +1092,6 @@ private:
 	}
 
 
-	void jobs_export_dcdm()
-	{
-		auto const quality = dcdm_source_quality(_film);
-		if (!quality.ok) {
-			error_dialog(this, _("This project cannot be exported as a DCDM because the source quality is not good enough."), std_to_wx(quality.reason));
-			return;
-		}
-
-		wxArrayString formats;
-		formats.Add(_("Lossless JPEG 2000 (SMPTE ST 428-24)"));
-		formats.Add(_("Uncompressed 12-bit DPX"));
-		wxSingleChoiceDialog format_dialog(this, _("Picture format for the DCDM"), _("Export DCDM"), formats);
-		format_dialog.SetSelection(0);
-		if (format_dialog.ShowModal() != wxID_OK) {
-			return;
-		}
-		auto const picture_format = format_dialog.GetSelection() == 1 ? DCDMPictureFormat::DPX : DCDMPictureFormat::J2K_LOSSLESS;
-
-		wxDirDialog dialog(
-			this,
-			_("Choose an empty folder for the DCDM"),
-			std_to_wx(Config::instance()->default_directory_or(wx_to_std(wxStandardPaths::Get().GetDocumentsDir())).string()),
-			wxDEFAULT_DIALOG_STYLE
-			);
-		if (dialog.ShowModal() != wxID_OK) {
-			return;
-		}
-
-		auto const path = wx_to_std(dialog.GetPath());
-		auto job = make_shared<TranscodeJob>(_film, TranscodeJob::ChangedBehaviour::EXAMINE_THEN_STOP);
-		try {
-			job->set_encoder(make_shared<DCDMFilmEncoder>(_film, job, path, picture_format));
-		} catch (std::exception& e) {
-			error_dialog(this, _("Could not export DCDM."), std_to_wx(e.what()));
-			return;
-		}
-		JobManager::instance()->add(job);
-	}
-
-
 	void jobs_export_subtitles()
 	{
 		int open_subs = 0;
@@ -1207,64 +1147,6 @@ private:
 		DCPOMATIC_ASSERT(_film->directory());
 		if (show_in_file_manager(_film->directory().get(), _film->dir(_film->dcp_name(false)))) {
 			error_dialog(this, _("Could not show DCP."));
-		}
-	}
-
-	void view_audio_changed()
-	{
-		if (_view_audio_hi->IsChecked()) {
-			_film_viewer.set_listen_to(dcp::Channel::HI);
-		} else if (_view_audio_vi->IsChecked()) {
-			_film_viewer.set_listen_to(dcp::Channel::VI);
-		} else if (_view_audio_atmos_reference->IsChecked()) {
-			_film_viewer.set_listen_to_atmos_reference(true);
-		} else {
-			_film_viewer.set_listen_to(boost::none);
-		}
-	}
-
-	/** Enable the HI, VI and Atmos reference choices only if some content is mapped to those channels; fall back to the
-	 *  main mix if the one we were listening to has gone.
-	 */
-	void update_view_audio_menu()
-	{
-		if (!_view_audio_hi) {
-			return;
-		}
-
-		auto const hi = _film_viewer.can_listen_to(dcp::Channel::HI);
-		auto const vi = _film_viewer.can_listen_to(dcp::Channel::VI);
-		_view_audio_hi->Enable(hi);
-		_view_audio_vi->Enable(vi);
-		auto const atmos_reference = _film_viewer.can_listen_to_atmos_reference();
-		_view_audio_atmos_reference->Enable(atmos_reference);
-		/* Named after who made the immersive audio, as the ISDCF name is */
-		_view_audio_atmos_reference->SetItemLabel(_film_viewer.immersive_audio_is_dolby() ? _("Atmos") : _("IAB"));
-		if (_film_viewer.listening_to_atmos_reference() && !atmos_reference) {
-			_film_viewer.set_listen_to(boost::none);
-		}
-
-		auto listen_to = _film_viewer.listen_to();
-		if ((listen_to == dcp::Channel::HI && !hi) || (listen_to == dcp::Channel::VI && !vi)) {
-			_film_viewer.set_listen_to(boost::none);
-			listen_to = boost::none;
-		}
-
-		if (_film_viewer.listening_to_atmos_reference()) {
-			_view_audio_atmos_reference->Check(true);
-		} else if (listen_to == dcp::Channel::HI) {
-			_view_audio_hi->Check(true);
-		} else if (listen_to == dcp::Channel::VI) {
-			_view_audio_vi->Check(true);
-		} else {
-			_view_audio_main->Check(true);
-		}
-	}
-
-	void film_content_change(ChangeType type, int property)
-	{
-		if (type == ChangeType::DONE && (property == AudioContentProperty::STREAMS || property == AtmosContentProperty::ORIGIN)) {
-			update_view_audio_menu();
 		}
 	}
 
@@ -1399,7 +1281,6 @@ private:
 		   now (without, as far as I can see, any way for us to find out).
 		*/
 		_config_changed_connection.disconnect();
-		_dkdms_changed_connection.disconnect();
 
 		/* Also stop hearing about analytics-related stuff */
 		_analytics_message_connection.disconnect();
@@ -1439,7 +1320,6 @@ private:
 		bool const have_dcp_content = std::find_if(content.begin(), content.end(), [](shared_ptr<const Content> content) {
 			return static_cast<bool>(dynamic_pointer_cast<const DCPContent>(content));
 		}) != content.end();
-		auto const dcdm_quality = _film ? dcdm_source_quality(_film) : DCDMQuality{false, {}};
 
 		for (auto j: menu_items) {
 
@@ -1479,14 +1359,6 @@ private:
 
 			if ((j.second & NEEDS_DCP_CONTENT) && !have_dcp_content) {
 				enabled = false;
-			}
-
-			if (j.second & NEEDS_DCDM_QUALITY) {
-				if (!dcdm_quality.ok) {
-					enabled = false;
-				}
-				/* Say why it is disabled in the status bar help */
-				j.first->SetHelp(dcdm_quality.ok ? wxString() : std_to_wx(dcdm_quality.reason));
 			}
 
 			j.first->Enable(enabled);
@@ -1605,7 +1477,6 @@ private:
 		add_item(jobs_menu, _("Export video file...\tCtrl-E"), ID_jobs_export_video_file, NEEDS_FILM);
 		add_item(jobs_menu, _("Export audio file..."), ID_jobs_export_audio_file, NEEDS_FILM);
 		add_item(jobs_menu, _("Export subtitles...\tShift-Ctrl-E"), ID_jobs_export_subtitles, NEEDS_FILM);
-		add_item(jobs_menu, _("Export DCDM..."), ID_jobs_export_dcdm, NEEDS_FILM | NEEDS_DCDM_QUALITY);
 		jobs_menu->AppendSeparator();
 		add_item(jobs_menu, _("&Send DCP to TMS"), ID_jobs_send_dcp_to_tms, NEEDS_FILM | NOT_DURING_DCP_CREATION | NEEDS_CPL);
 
@@ -1621,12 +1492,6 @@ private:
 
 		auto view = new wxMenu;
 		add_item(view, _("Closed captions..."), ID_view_closed_captions, NEEDS_FILM);
-		auto audio_menu = new wxMenu;
-		_view_audio_main = audio_menu->AppendRadioItem(ID_view_audio_main, _("Main mix"));
-		_view_audio_hi = audio_menu->AppendRadioItem(ID_view_audio_hi, _("Hearing impaired (HI)"));
-		_view_audio_vi = audio_menu->AppendRadioItem(ID_view_audio_vi, _("Visually impaired (VI)"));
-		_view_audio_atmos_reference = audio_menu->AppendRadioItem(ID_view_audio_atmos_reference, _("Atmos"));
-		view->Append(ID_view_audio, _("Audio"), audio_menu);
 		add_item(view, _("Video waveform..."), ID_view_video_waveform, NEEDS_FILM);
 
 		auto tools = new wxMenu;
@@ -1659,18 +1524,6 @@ private:
 		m->Append(view, _("&View"));
 		m->Append(tools, _("&Tools"));
 		m->Append(help, _("&Help"));
-	}
-
-	void dkdms_changed_by_other_program()
-	{
-		/* This is signalled from whichever thread is writing the config */
-		signal_manager->when_idle([this]() {
-			message_dialog(
-				this,
-				_("Another DCP-o-matic program has added or removed DKDMs since this one last looked at them.  "
-				  "The list of DKDMs has been updated to include those changes.")
-				);
-		});
 	}
 
 	void config_changed(Config::Property what)
@@ -1822,12 +1675,7 @@ private:
 	int _history_items = 0;
 	int _history_position = 0;
 	wxMenuItem* _history_separator = nullptr;
-	wxMenuItem* _view_audio_main = nullptr;
-	wxMenuItem* _view_audio_hi = nullptr;
-	wxMenuItem* _view_audio_vi = nullptr;
-	wxMenuItem* _view_audio_atmos_reference = nullptr;
 	boost::signals2::scoped_connection _config_changed_connection;
-	boost::signals2::scoped_connection _dkdms_changed_connection;
 	boost::signals2::scoped_connection _analytics_message_connection;
 	bool _update_news_requested = false;
 	shared_ptr<Content> _clipboard;
@@ -1868,24 +1716,25 @@ private:
 		try {
 
 #if defined(DCPOMATIC_WINDOWS)
-		if (Config::instance()->win32_console()) {
-			AllocConsole();
+			if (Config::instance()->win32_console()) {
+				AllocConsole();
 
-			HANDLE handle_out = GetStdHandle(STD_OUTPUT_HANDLE);
-			int hCrt = _open_osfhandle((intptr_t) handle_out, _O_TEXT);
-			FILE* hf_out = _fdopen(hCrt, "w");
-			setvbuf(hf_out, NULL, _IONBF, 1);
-			*stdout = *hf_out;
+				HANDLE handle_out = GetStdHandle(STD_OUTPUT_HANDLE);
+				int hCrt = _open_osfhandle((intptr_t) handle_out, _O_TEXT);
+				FILE* hf_out = _fdopen(hCrt, "w");
+				setvbuf(hf_out, NULL, _IONBF, 1);
+				*stdout = *hf_out;
 
-			HANDLE handle_in = GetStdHandle(STD_INPUT_HANDLE);
-			hCrt = _open_osfhandle((intptr_t) handle_in, _O_TEXT);
-			FILE* hf_in = _fdopen(hCrt, "r");
-			setvbuf(hf_in, NULL, _IONBF, 128);
-			*stdin = *hf_in;
+				HANDLE handle_in = GetStdHandle(STD_INPUT_HANDLE);
+				hCrt = _open_osfhandle((intptr_t) handle_in, _O_TEXT);
+				FILE* hf_in = _fdopen(hCrt, "r");
+				setvbuf(hf_in, NULL, _IONBF, 128);
+				*stdin = *hf_in;
 
-			cout << variant::insert_dcpomatic("{} is starting.") << "\n";
-		}
+				cout << variant::insert_dcpomatic("{} is starting.") << "\n";
+			}
 #endif
+			respect_dark_mode(this);
 			wxInitAllImageHandlers();
 
 			Config::FailedToLoad.connect(boost::bind(&App::config_failed_to_load, this, _1));

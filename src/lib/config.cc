@@ -26,10 +26,13 @@
 #include "dkdm_recipient_list.h"
 #include "dkdm_wrapper.h"
 #include "film.h"
+#include "show_playlist_list.h"
 #include "unzipper.h"
+#include "util.h"
 #include "variant.h"
 #include "zipper.h"
 #include <dcp/certificate_chain.h>
+#include <dcp/filesystem.h>
 #include <dcp/name_format.h>
 #include <dcp/raw_convert.h>
 #include <libcxml/cxml.h>
@@ -40,7 +43,6 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/thread.hpp>
 #include <fstream>
-#include <iostream>
 
 #include "i18n.h"
 
@@ -181,7 +183,7 @@ Config::set_defaults()
 	_player_debug_log_file = boost::none;
 	_kdm_debug_log_file = boost::none;
 	_player_content_directory = boost::none;
-	_player_playlist_directory = boost::none;
+	_show_playlists_file = read_path("show_playlists.sqlite3");
 	_player_kdm_directory = boost::none;
 	_audio_mapping = boost::none;
 	_custom_languages.clear();
@@ -209,15 +211,20 @@ Config::set_defaults()
 	_default_kdm_duration = RoughDuration(1, RoughDuration::Unit::WEEKS);
 	_auto_crop_threshold = 0.1;
 	_last_release_notes_version = boost::none;
-	_allow_smpte_bv20 = false;
+	_allow_all_smpte_profiles = false;
 	_allow_mpeg2 = false;
 	_isdcf_name_part_length = 14;
 	_add_multiple_open_text_languages_to_isdcf_name = false;
 	_enable_player_http_server = false;
 	_player_http_server_port = 8080;
-	_player_extension_settings.clear();
 	_relative_paths = false;
 	_layout_for_short_screen = false;
+	_enable_gpu = false;
+#ifdef DCPOMATIC_OSX
+	_gpu_library = GPULibrary::METAL;
+#else
+	_gpu_library = GPULibrary::GAIL;
+#endif
 
 	_allowed_dcp_frame_rates.clear();
 	_allowed_dcp_frame_rates.push_back(24);
@@ -233,6 +240,10 @@ Config::set_defaults()
 
 #ifdef DCPOMATIC_GROK
 	_grok = {};
+#endif
+
+#ifdef DCPOMATIC_GAIL
+	_gail_gpu_devices.clear();
 #endif
 
 	_main_divider_sash_position = {};
@@ -298,97 +309,6 @@ Config::backup()
 	copy_adding_number(_cinemas_file);
 	copy_adding_number(_dkdm_recipients_file);
 }
-
-static
-shared_ptr<DKDMGroup>
-read_dkdms(cxml::Document const& f)
-{
-	if (f.optional_node_child("DKDMGroup")) {
-		/* New-style: all DKDMs in a group */
-		return dynamic_pointer_cast<DKDMGroup>(DKDMBase::read(f.node_child("DKDMGroup")));
-	}
-
-	/* Old-style: one or more DKDM nodes */
-	auto dkdms = make_shared<DKDMGroup>("root");
-	for (auto i: f.node_children("DKDM")) {
-		dkdms->add(DKDMBase::read(i));
-	}
-	return dkdms;
-}
-
-
-static
-std::set<string>
-dkdm_ids(shared_ptr<DKDMGroup> group)
-{
-	std::set<string> ids;
-	for (auto const& dkdm: group->all_dkdms()) {
-		ids.insert(dkdm.id());
-	}
-	return ids;
-}
-
-
-/** Another DCP-o-matic program (the KDM manager, for example) may have added or removed DKDMs in our config
- *  file since we last read or wrote it.  If we wrote our own list back as it is, we would undo that: a DKDM
- *  that was deleted in the other program would come back.  So take its additions and removals into our list
- *  first.  Only DKDMs are merged, not the groups they are in.
- */
-void
-Config::merge_dkdms_from_file() const
-try
-{
-	auto const file = config_write_file();
-	if (!dcp::filesystem::exists(file)) {
-		return;
-	}
-
-	cxml::Document f("Config");
-	f.read_file(dcp::filesystem::fix_long_path(file));
-	auto const in_file = read_dkdms(f);
-	auto const ids_in_file = dkdm_ids(in_file);
-	auto const ours = dkdm_ids(_dkdms);
-
-	std::vector<string> removed_by_other;
-	for (auto const& id: _dkdm_ids_in_file) {
-		/* If we have already removed it ourselves there is nothing to change */
-		if (ids_in_file.find(id) == ids_in_file.end() && ours.find(id) != ours.end()) {
-			removed_by_other.push_back(id);
-		}
-	}
-
-	std::vector<string> added_by_other;
-	for (auto const& id: ids_in_file) {
-		if (_dkdm_ids_in_file.find(id) == _dkdm_ids_in_file.end() && ours.find(id) == ours.end()) {
-			added_by_other.push_back(id);
-		}
-	}
-
-	/* What is in the file now is what we have taken account of, so that a write that happens while we tell the
-	 * user, or that fails, does not do this again.
-	 */
-	_dkdm_ids_in_file = ids_in_file;
-
-	if (removed_by_other.empty() && added_by_other.empty()) {
-		return;
-	}
-
-	for (auto const& id: removed_by_other) {
-		/* There may be more than one copy of a DKDM, if it was added without checking that we had it */
-		while (auto dkdm = _dkdms->find_dkdm(id)) {
-			_dkdms->remove(dkdm);
-		}
-	}
-
-	for (auto const& id: added_by_other) {
-		_dkdms->add(in_file->find_dkdm(id));
-	}
-
-	DKDMsChangedByOtherProgram();
-} catch (std::exception&) {
-	/* We could not read the file, so write ours as it is */
-}
-
 
 void
 Config::read()
@@ -610,8 +530,16 @@ try
 		}
 	}
 
-	_dkdms = read_dkdms(f);
-	_dkdm_ids_in_file = dkdm_ids(_dkdms);
+	if (f.optional_node_child("DKDMGroup")) {
+		/* New-style: all DKDMs in a group */
+		_dkdms = dynamic_pointer_cast<DKDMGroup>(DKDMBase::read(f.node_child("DKDMGroup")));
+	} else {
+		/* Old-style: one or more DKDM nodes */
+		_dkdms = make_shared<DKDMGroup>("root");
+		for (auto i: f.node_children("DKDM")) {
+			_dkdms->add(DKDMBase::read(i));
+		}
+	}
 	_cinemas_file = f.optional_string_child("CinemasFile").get_value_or(read_path("cinemas.sqlite3").string());
 	_dkdm_recipients_file = f.optional_string_child("DKDMRecipientsFile").get_value_or(read_path("dkdm_recipients.sqlite3").string());
 	_show_hints_before_make_dcp = f.optional_bool_child("ShowHintsBeforeMakeDCP").get_value_or(true);
@@ -694,7 +622,15 @@ try
 	_player_debug_log_file = f.optional_string_child("PlayerDebugLogFile");
 	_kdm_debug_log_file = f.optional_string_child("KDMDebugLogFile");
 	_player_content_directory = f.optional_string_child("PlayerContentDirectory");
-	_player_playlist_directory = f.optional_string_child("PlayerPlaylistDirectory");
+	if (auto spl_dir = f.optional_string_child("PlayerPlaylistDirectory")) {
+		ShowPlaylistList spl;
+		spl.read_legacy(*spl_dir);
+	}
+	if (auto spl_file = f.optional_string_child("ShowPlaylistsFile")) {
+		_show_playlists_file = *spl_file;
+	} else {
+		_show_playlists_file = read_path("show_playlists.sqlite3");
+	}
 	_player_kdm_directory = f.optional_string_child("PlayerKDMDirectory");
 
 	if (f.optional_node_child("AudioMapping")) {
@@ -735,34 +671,35 @@ try
 		}
 	}
 
-	_allow_smpte_bv20 = f.optional_bool_child("AllowSMPTEBv20").get_value_or(false);
+	_allow_all_smpte_profiles = f.optional_bool_child("AllowSMPTEBv20").get_value_or(false);
+	if (auto allow = f.optional_bool_child("AllowAllSMPTEProfiles")) {
+		_allow_all_smpte_profiles = *allow;
+	}
 	_allow_mpeg2 = f.optional_bool_child("AllowMPEG2").get_value_or(false);
 	_isdcf_name_part_length = f.optional_number_child<int>("ISDCFNamePartLength").get_value_or(14);
 	_add_multiple_open_text_languages_to_isdcf_name = f.optional_bool_child("AddMultipleOpenTextLanguagesToISDCFName").get_value_or(false);
 	_enable_player_http_server = f.optional_bool_child("EnablePlayerHTTPServer").get_value_or(false);
 	_player_http_server_port = f.optional_number_child<int>("PlayerHTTPServerPort").get_value_or(8080);
-	_player_extension_settings.clear();
-	for (auto extension: f.node_children("PlayerExtension")) {
-		for (auto setting: extension->node_children("Setting")) {
-			_player_extension_settings[extension->string_attribute("Name")][setting->string_attribute("Name")] = setting->content();
-		}
-	}
-	/* The settings of the Atmos server and the Blackmagic output from before they were extensions */
-	if (auto host = f.optional_string_child("PlayerAtmosServerHost")) {
-		_player_extension_settings["atmos-server"]["host"] = *host;
-	}
-	if (auto device = f.optional_string_child("PlayerDeckLinkOutput")) {
-		_player_extension_settings["decklink"]["device"] = *device;
-	}
-	if (f.optional_bool_child("PlayerDeckLinkDualLink").get_value_or(false)) {
-		_player_extension_settings["decklink"]["dual-link"] = "1";
-	}
 	_relative_paths = f.optional_bool_child("RelativePaths").get_value_or(false);
 	_layout_for_short_screen = f.optional_bool_child("LayoutForShortScreen").get_value_or(false);
+	_enable_gpu = f.optional_bool_child("EnableGPU").get_value_or(false);
+	if (f.optional_bool_child("EnableMetal").get_value_or(false)) {
+		_enable_gpu = true;
+		_gpu_library = GPULibrary::METAL;
+	}
+	if (auto gpu = f.optional_string_child("GPULibrary")) {
+		_gpu_library = string_to_gpu_library(*gpu);
+	}
 
 #ifdef DCPOMATIC_GROK
 	if (auto grok = f.optional_node_child("Grok")) {
 		_grok = Grok(grok);
+	}
+#endif
+
+#ifdef DCPOMATIC_GAIL
+	for (auto device: f.node_children("GailGPUDevice")) {
+		_gail_gpu_devices.push_back(device->content());
 	}
 #endif
 
@@ -831,8 +768,6 @@ Config::write() const
 void
 Config::write_config() const
 {
-	merge_dkdms_from_file();
-
 	xmlpp::Document doc;
 	auto root = doc.create_root_node("Config");
 
@@ -1200,10 +1135,8 @@ Config::write_config() const
 		/* [XML] PlayerContentDirectory Directory to use for player content in the dual-screen mode. */
 		cxml::add_text_child(root, "PlayerContentDirectory", _player_content_directory->string());
 	}
-	if (_player_playlist_directory) {
-		/* [XML] PlayerPlaylistDirectory Directory to use for player playlists in the dual-screen mode. */
-		cxml::add_text_child(root, "PlayerPlaylistDirectory", _player_playlist_directory->string());
-	}
+	/* [XML] ShowPlaylistsFile Filename of SQLite3 database containing show playlists for the player dual-screen mode. */
+	cxml::add_text_child(root, "ShowPlaylistsFile", _show_playlists_file.string());
 	if (_player_kdm_directory) {
 		/* [XML] PlayerKDMDirectory Directory to use for player KDMs in the dual-screen mode. */
 		cxml::add_text_child(root, "PlayerKDMDirectory", _player_kdm_directory->string());
@@ -1238,8 +1171,8 @@ Config::write_config() const
 		_default_add_file_location == DefaultAddFileLocation::SAME_AS_LAST_TIME ? "last" : "project"
 		);
 
-	/* [XML] AllowSMPTEBv20 1 to allow the user to choose SMPTE (Bv2.0 only) as a standard, otherwise 0 */
-	cxml::add_text_child(root, "AllowSMPTEBv20", _allow_smpte_bv20 ? "1" : "0");
+	/* [XML] AllowAllSMPTEProfiles 1 to allow the user to choose SMPTE (A only) and SMPTE (Bv2.0 only) as a standard, otherwise 0 */
+	cxml::add_text_child(root, "AllowAllSMPTEProfiles", _allow_all_smpte_profiles ? "1" : "0");
 	/* [XML] AllowMPEG2 1 to allow the user to choose MPEG2 Interop as a standard, otherwise 0 */
 	cxml::add_text_child(root, "AllowMPEG2", _allow_mpeg2 ? "1" : "0");
 	/* [XML] ISDCFNamePartLength Maximum length of the "name" part of an ISDCF name, which should be 14 according to the standard */
@@ -1250,25 +1183,24 @@ Config::write_config() const
 	cxml::add_text_child(root, "EnablePlayerHTTPServer", _enable_player_http_server ? "1" : "0");
 	/* [XML] PlayerHTTPServerPort Port to use for player HTTP server (if enabled) */
 	cxml::add_text_child(root, "PlayerHTTPServerPort", fmt::to_string(_player_http_server_port));
-	for (auto const& extension: _player_extension_settings) {
-		/* [XML:opt] PlayerExtension Settings of the player extension named by the Name attribute, one Setting
-		 * child (with a Name attribute) per setting.
-		 */
-		auto node = cxml::add_child(root, "PlayerExtension");
-		node->set_attribute("Name", extension.first);
-		for (auto const& setting: extension.second) {
-			auto child = cxml::add_child(node, "Setting");
-			child->set_attribute("Name", setting.first);
-			child->add_child_text(setting.second);
-		}
-	}
 	/* [XML] RelativePaths 1 to write relative paths to project metadata files, 0 to use absolute paths */
 	cxml::add_text_child(root, "RelativePaths", _relative_paths ? "1" : "0");
 	/* [XML] LayoutForShortScreen 1 to set up DCP-o-matic as if the screen were less than 800 pixels high */
 	cxml::add_text_child(root, "LayoutForShortScreen", _layout_for_short_screen ? "1" : "0");
+	/* [XML] EnableGPU 1 to use GPU acceleration, 0 to use only the CPU */
+	cxml::add_text_child(root, "EnableGPU", _enable_gpu ? "1" : "0");
+	/* [XML] GPULibrary GPU libraray to use */
+	cxml::add_text_child(root, "GPULibrary", gpu_library_to_string(_gpu_library));
 
 #ifdef DCPOMATIC_GROK
 	_grok.as_xml(cxml::add_child(root, "Grok"));
+#endif
+
+#ifdef DCPOMATIC_GAIL
+	for (auto i: _gail_gpu_devices) {
+		/* [XML] GailGPUDevice ID of a GPU device to use with the Gail library */
+		cxml::add_text_child(root, "GailGPUDevice", i);
+	}
 #endif
 
 	_export.write(cxml::add_child(root, "Export"));
@@ -1282,11 +1214,14 @@ Config::write_config() const
 		if (!f) {
 			throw FileError(_("Could not open file for writing"), tmp);
 		}
+#ifdef DCPOMATIC_XMLPP_5
+		f.checked_write(s.c_str(), s.length());
+#else
 		f.checked_write(s.c_str(), s.bytes());
+#endif
 		f.close();
 		dcp::filesystem::remove(target);
 		dcp::filesystem::rename(tmp, target);
-		_dkdm_ids_in_file = dkdm_ids(_dkdms);
 	} catch (xmlpp::exception& e) {
 		string s = e.what();
 		trim(s);
@@ -1334,40 +1269,6 @@ void
 Config::changed(Property what)
 {
 	Changed(what);
-}
-
-
-optional<string>
-Config::player_extension_setting(string const& extension, string const& key) const
-{
-	auto settings = _player_extension_settings.find(extension);
-	if (settings == _player_extension_settings.end()) {
-		return {};
-	}
-	auto value = settings->second.find(key);
-	if (value == settings->second.end()) {
-		return {};
-	}
-	return value->second;
-}
-
-
-void
-Config::set_player_extension_setting(string const& extension, string const& key, optional<string> value)
-{
-	if (player_extension_setting(extension, key) == value) {
-		return;
-	}
-
-	if (value) {
-		_player_extension_settings[extension][key] = *value;
-	} else {
-		_player_extension_settings[extension].erase(key);
-		if (_player_extension_settings[extension].empty()) {
-			_player_extension_settings.erase(extension);
-		}
-	}
-	changed();
 }
 
 void
@@ -1829,13 +1730,13 @@ Config::load_from_zip(boost::filesystem::path zip_file, CinemasAction action)
 	changed(Property::SOUND);
 	changed(Property::SOUND_OUTPUT);
 	changed(Property::PLAYER_CONTENT_DIRECTORY);
-	changed(Property::PLAYER_PLAYLIST_DIRECTORY);
+	changed(Property::SHOW_PLAYLISTS_FILE);
 	changed(Property::PLAYER_DEBUG_LOG);
 	changed(Property::HISTORY);
 	changed(Property::SHOW_EXPERIMENTAL_AUDIO_PROCESSORS);
 	changed(Property::AUDIO_MAPPING);
 	changed(Property::AUTO_CROP_THRESHOLD);
-	changed(Property::ALLOW_SMPTE_BV20);
+	changed(Property::ALLOW_ALL_SMPTE_PROFILES);
 	changed(Property::ISDCF_NAME_PART_LENGTH);
 	changed(Property::CINEMAS_FILE);
 	changed(Property::OTHER);
@@ -1901,8 +1802,7 @@ Config::Grok::Grok()
 
 
 Config::Grok::Grok(cxml::ConstNodePtr node)
-	: enable(node->bool_child("Enable"))
-	, binary_location(node->string_child("BinaryLocation"))
+	: binary_location(node->string_child("BinaryLocation"))
 	, selected(node->number_child<int>("Selected"))
 	, licence_server(node->string_child("LicenceServer"))
 	, licence(node->string_child("Licence"))
@@ -1917,7 +1817,6 @@ void
 Config::Grok::as_xml(xmlpp::Element* node) const
 {
 	node->add_child("BinaryLocation")->add_child_text(binary_location.string());
-	node->add_child("Enable")->add_child_text((enable ? "1" : "0"));
 	node->add_child("Selected")->add_child_text(fmt::to_string(selected));
 	node->add_child("LicenceServer")->add_child_text(licence_server);
 	node->add_child("Licence")->add_child_text(licence);

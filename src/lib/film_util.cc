@@ -19,17 +19,16 @@
 */
 
 
-#include "atmos_content.h"
 #include "config.h"
 #include "content.h"
 #include "dcp_content.h"
 #include "film.h"
 #include "film_util.h"
-#include <algorithm>
 
 
 using std::dynamic_pointer_cast;
 using std::shared_ptr;
+using std::string;
 using boost::optional;
 
 
@@ -76,10 +75,34 @@ dcpomatic::film::is_vf(shared_ptr<const Film> film)
 }
 
 
-bool
-dcpomatic::film::immersive_audio_is_dolby(shared_ptr<const Film> film)
+string
+dcpomatic::film::reuse_behaviour_to_string(Film::ReuseBehaviour behaviour)
 {
-	auto const content = film->content();
-	return std::all_of(content.begin(), content.end(), [](shared_ptr<const Content> c) { return !c->atmos || c->atmos->dolby(); });
+	switch (behaviour) {
+	case Film::ReuseBehaviour::RE_ENCODE:
+		return "re-encode";
+	case Film::ReuseBehaviour::RE_WRAP:
+		return "re-wrap";
+	case Film::ReuseBehaviour::COPY:
+		return "copy";
+	}
+
+	DCPOMATIC_ASSERT(false);
+	return "";
+}
+
+
+Film::ReuseBehaviour
+dcpomatic::film::reuse_behaviour_from_string(string const& behaviour)
+{
+	if (behaviour == "re-encode") {
+		return Film::ReuseBehaviour::RE_ENCODE;
+	} else if (behaviour == "re-wrap") {
+		return Film::ReuseBehaviour::RE_WRAP;
+	} else if (behaviour == "copy") {
+		return Film::ReuseBehaviour::COPY;
+	}
+
+	DCPOMATIC_ASSERT(false);
 }
 

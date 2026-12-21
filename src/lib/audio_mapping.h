@@ -81,16 +81,17 @@ public:
 
 	void take_from(AudioMapping const& other);
 
+	/** @return true if every input channel is mapped to the corresponding
+	 *  output channel, and no other (i.e. 1->1, 2->2 etc.)
+	 */
+	bool mapped_one_to_one() const;
+
 private:
 	void setup(int input_channels, int output_channels);
 
 	/** Linear gains */
 	std::vector<std::vector<float>> _gain;
 };
-
-
-/** @return a mapping which sends one DCP channel to the speakers: both of a stereo pair, otherwise the centre */
-AudioMapping listen_to_mapping(dcp::Channel channel, int output_channels);
 
 
 #endif

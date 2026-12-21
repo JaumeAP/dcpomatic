@@ -26,8 +26,7 @@
 #include "cross.h"
 #include "dcpomatic_log.h"
 #include "encode_server_finder.h"
-#include "dcdm_film_encoder.h"
-#include "dcdm_quality.h"
+#include "encoder_http_server.h"
 #include "ffmpeg_film_encoder.h"
 #include "film.h"
 #include "filter.h"
@@ -37,7 +36,6 @@
 #endif
 #include "hints.h"
 #include "job_manager.h"
-#include "json_server.h"
 #include "log.h"
 #include "make_dcp.h"
 #include "ratio.h"
@@ -77,10 +75,12 @@ help(function <void (string)> out)
 	out("  make-dcp <FILM>                   make DCP from the given film; default if no other command is specified\n");
 	out(variant::insert_dcpomatic("  list-servers                      display a list of encoding servers that {} can use (until Ctrl-C)\n"));
 	out("  dump <FILM>                       show a summary of the film's settings\n");
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_OSX)
 	out("  convert-screen-db <in> <out>      convert a given XML screen database to SQLite\n");
-#ifdef DCPOMATIC_GROK
 	out("  config-params                     list the parameters that can be set with `config`\n");
 	out("  config <PARAMETER> <VALUE>        set a DCP-o-matic configuration value\n");
+#endif
+#ifdef DCPOMATIC_GROK
 	out("  list-gpus                         list available GPUs\n");
 #endif
 
@@ -101,8 +101,8 @@ help(function <void (string)> out)
 	out("      --dump                        just dump a summary of the film's settings; don't encode\n");
 	out("                                      (deprecated - use the dump command instead)\n");
 	out("      --no-check                    don't check project's content files for changes before making the DCP\n");
-	out("      --export-format <format>      export project to a file, rather than making a DCP: specify mov, mp4, dcdm (lossless JPEG 2000) or dcdm-dpx\n");
-	out("      --export-filename <filename>  filename to export to with --export-format (a folder for dcdm and dcdm-dpx)\n");
+	out("      --export-format <format>      export project to a file, rather than making a DCP: specify mov or mp4\n");
+	out("      --export-filename <filename>  filename to export to with --export-format\n");
 	out("      --hints                       analyze film for hints before encoding and abort if any are found\n");
 	out("\ne.g.\n");
 	out(fmt::format("\n  {} -t 4 make-dcp my_great_movie\n", program_name));
@@ -273,6 +273,16 @@ show_jobs_on_console(function<void (string)> out, function<void ()> flush, bool 
 }
 
 
+static
+void
+sleep_forever()
+{
+	while (true) {
+		dcpomatic_sleep_seconds(3600);
+	}
+}
+
+
 optional<string>
 encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()> flush)
 {
@@ -387,15 +397,15 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 	vector<string> commands = {
 		"make-dcp",
 		"list-servers",
-#ifdef DCPOMATIC_GROK
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_OSX)
 		"dump",
 		"config-params",
 		"config",
-		"list-gpus"
-#else
-		"dump",
-		"convert-screen-db"
 #endif
+#ifdef DCPOMATIC_GROK
+		"list-gpus",
+#endif
+		"convert-screen-db"
 	};
 
 	if (optind < argc - 1) {
@@ -408,48 +418,75 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 		}
 	}
 
-
-#ifdef DCPOMATIC_GROK
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_OSX)
 	if (command == "config-params") {
 		out("Configurable parameters:\n\n");
+		out("  enable-gpu             use a GPU for encoding (1 to enable, 0 to disable)\n");
+		out("  gpu-library            GPU support library to use (gail, grok or metal)\n");
+#ifdef DCPOMATIC_GROK
 		out("  grok-licence           licence string for using the Grok JPEG2000 encoder\n");
-		out("  grok-enable            1 to enable the Grok encoder, 0 to disable it\n");
 		out("  grok-binary-location   directory containing Grok binaries\n");
 		out("  grok-gpu-index         index of GPU to use (from 0, see list-gpus)\n");
+#endif
 		return {};
 	}
+#endif
 
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_GAIL) || defined(DCPOMATIC_OSX)
 	if (command == "config") {
 		if (optind < argc - 1) {
 			string const parameter = argv[optind++];
 			string const value = argv[optind++];
+			bool used = false;
+
+			if (parameter == "enable-gpu") {
+				if (value == "1") {
+					Config::instance()->set_enable_gpu(true);
+				} else if (value == "0") {
+					Config::instance()->set_enable_gpu(false);
+				} else {
+					return fmt::format("Invalid value {} for enable-gpu (use 1 to enable, 0 to disable)", value);
+				}
+				used = true;
+			} else if (parameter == "gpu-library") {
+				try {
+					Config::instance()->set_gpu_library(string_to_gpu_library(value));
+				} catch (...) {
+					return fmt::format("Unrecognised GPU library");
+				}
+				used = true;
+			}
+
+#ifdef DCPOMATIC_GROK
 			auto grok = Config::instance()->grok();
 			if (parameter == "grok-licence") {
 				grok.licence = value;
-			} else if (parameter == "grok-enable") {
-				if (value == "1") {
-					grok.enable = true;
-				} else if (value == "0") {
-					grok.enable = false;
-				} else {
-					return fmt::format("Invalid value {} for grok-enable (use 1 to enable, 0 to disable)", value);
-				}
+				used = true;
 			} else if (parameter == "grok-binary-location") {
 				grok.binary_location = value;
+				used = true;
 			} else if (parameter == "grok-gpu-index") {
 				grok.selected = dcp::raw_convert<int>(value);
-			} else {
-				return fmt::format("Unrecognised configuration parameter `{}'", parameter);
+				used = true;
 			}
 			Config::instance()->set_grok(grok);
+#endif
+			if (!used) {
+				return fmt::format("Unrecognised configuration parameter `{}'", parameter);
+			}
+
 			Config::instance()->write();
 		} else {
 			return fmt::format("Missing configuration parameter: use {} config <parameter> <value>", program_name);
 		}
 		return {};
-	} else if (command == "list-gpus") {
+	}
+#endif
+
+#ifdef DCPOMATIC_GROK
+	if (command == "list-gpus") {
 		int N = 0;
-		for (auto gpu: get_gpu_names()) {
+		for (auto gpu: grk_plugin::get_gpu_names()) {
 			out(fmt::format("{}: {}\n", N++, gpu));
 		}
 		return {};
@@ -492,7 +529,15 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 		return {};
 	}
 
+	if (json_port) {
+		auto server = new EncoderHTTPServer(json_port.get());
+		boost::thread(boost::bind(&EncoderHTTPServer::run, server));
+	}
+
 	if (optind >= argc) {
+		if (keep_going) {
+			sleep_forever();
+		}
 		help(out);
 		return {};
 	}
@@ -505,18 +550,14 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 		return string{"Argument --export-format is required with --export-filename\n"};
 	}
 
-	if (export_format && *export_format != "mp4" && *export_format != "mov" && *export_format != "dcdm" && *export_format != "dcdm-dpx") {
-		return string{"Unrecognised export format: must be mp4, mov, dcdm or dcdm-dpx\n"};
+	if (export_format && *export_format != "mp4" && *export_format != "mov") {
+		return string{"Unrecognised export format: must be mp4 or mov\n"};
 	}
 
 	film_dir = argv[optind];
 
 	if (no_remote || export_format) {
 		EncodeServerFinder::drop();
-	}
-
-	if (json_port) {
-		new JSONServer(json_port.get());
 	}
 
 	if (threads) {
@@ -608,23 +649,7 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 
 	TranscodeJob::ChangedBehaviour const behaviour = check ? TranscodeJob::ChangedBehaviour::STOP : TranscodeJob::ChangedBehaviour::IGNORE;
 
-	if (export_format && (*export_format == "dcdm" || *export_format == "dcdm-dpx")) {
-		auto const quality = dcdm_source_quality(film);
-		if (!quality.ok) {
-			return fmt::format("Cannot export a DCDM: the source quality is not good enough. {}\n", quality.reason);
-		}
-		auto job = std::make_shared<TranscodeJob>(film, behaviour);
-		try {
-			job->set_encoder(
-				std::make_shared<DCDMFilmEncoder>(
-					film, job, *export_filename, *export_format == "dcdm-dpx" ? DCDMPictureFormat::DPX : DCDMPictureFormat::J2K_LOSSLESS
-					)
-				);
-		} catch (runtime_error& e) {
-			return fmt::format("Cannot export a DCDM: {}\n", e.what());
-		}
-		JobManager::instance()->add(job);
-	} else if (export_format) {
+	if (export_format) {
 		auto job = std::make_shared<TranscodeJob>(film, behaviour);
 		job->set_encoder(
 			std::make_shared<FFmpegFilmEncoder>(
@@ -643,9 +668,7 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 	bool const error = show_jobs_on_console(out, flush, progress);
 
 	if (keep_going) {
-		while (true) {
-			dcpomatic_sleep_seconds(3600);
-		}
+		sleep_forever();
 	}
 
 	/* This is just to stop valgrind reporting leaks due to JobManager

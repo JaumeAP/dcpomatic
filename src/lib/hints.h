@@ -26,7 +26,9 @@
 #include "signaller.h"
 #include "text_type.h"
 #include "weak_film.h"
+LIBDCP_DISABLE_WARNINGS
 #include <boost/signals2.hpp>
+LIBDCP_ENABLE_WARNINGS
 #include <atomic>
 #include <string>
 #include <vector>
@@ -87,7 +89,6 @@ private:
 	void check_closed_text_languages();
 	void check_audio_language();
 	void check_8_or_16_audio_channels();
-	void check_non_cinema_layouts();
 	void check_video_alpha();
 	void check_encryption();
 	void check_atmos_in_some_reels();

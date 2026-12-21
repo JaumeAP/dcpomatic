@@ -39,9 +39,11 @@ def build(bld):
     obj.uselib += 'AVFORMAT AVFILTER AVCODEC AVUTIL SWSCALE SWRESAMPLE POSTPROC CXML SUB GLIB CURL SSH XMLSEC BOOST_REGEX ICU NETTLE PNG JPEG '
     obj.uselib += 'LEQM_NRT ZIP SQLITE3 BOOST_PROCESS TTF '
     if bld.env.TARGET_WINDOWS_64 or bld.env.TARGET_WINDOWS_32:
-        obj.uselib += 'WINSOCK2 DBGHELP SHLWAPI MSWSOCK BOOST_LOCALE '
+        obj.uselib += 'WINSOCK2 DBGHELP SHLWAPI MSWSOCK BOOST_LOCALE SETUPAPI OLE32 UUID '
     if bld.env.TARGET_LINUX:
         obj.uselib += 'DL '
+    if bld.env.ENABLE_GAIL:
+        obj.uselib += 'GAIL CUDART12 CUDART13 '
     obj.use    = 'libdcpomatic2'
     obj.source = """
                  2536_regression_test.cc
@@ -52,7 +54,6 @@ def build(bld):
                  analytics_test.cc
                  atmos_mxf_content_test.cc
                  atmos_reference_asset_test.cc
-                 atmos_reference_signal_test.cc
                  atmos_test.cc
                  audio_analysis_test.cc
                  audio_buffers_test.cc
@@ -67,10 +68,7 @@ def build(bld):
                  audio_ring_buffers_test.cc
                  burnt_subtitle_test.cc
                  butler_test.cc
-                 bv20_test.cc
                  cinema_list_test.cc
-                 certificate_download_test.cc
-                 cinema_cli_test.cc
                  cinema_sound_processor_test.cc
                  client_server_test.cc
                  closed_caption_test.cc
@@ -81,22 +79,15 @@ def build(bld):
                  copy_dcp_details_to_film_test.cc
                  cover_sheet_test.cc
                  cpl_hash_test.cc
-                 dcdm_quality_test.cc
                  cpl_metadata_test.cc
                  create_cli_test.cc
-                 dcdm_audio_layout_test.cc
                  dcpomatic_time_test.cc
                  dcp_decoder_test.cc
                  dcp_digest_file_test.cc
-                 dcdm_j2k_writer_test.cc
                  dcp_examiner_test.cc
                  dcp_metadata_test.cc
                  dcp_playback_test.cc
-                 dcdm_film_encoder_test.cc
-                 dcdm_formats_test.cc
-                 dcdm_round_trip_test.cc
                  dcp_subtitle_test.cc
-                 dpx_writer_test.cc
                  digest_test.cc
                  dkdm_recipient_list_test.cc
                  email_test.cc
@@ -149,6 +140,7 @@ def build(bld):
                  kdm_util_test.cc
                  layout_markers_test.cc
                  low_bitrate_test.cc
+                 make_dcp_with_reused_assets_test.cc
                  markers_test.cc
                  map_cli_test.cc
                  mca_subdescriptors_test.cc
@@ -162,6 +154,7 @@ def build(bld):
                  pixel_formats_test.cc
                  player_test.cc
                  playlist_test.cc
+                 profile_test.cc
                  pulldown_detect_test.cc
                  ratio_test.cc
                  relative_paths_test.cc
@@ -176,9 +169,11 @@ def build(bld):
                  remake_video_test.cc
                  remake_with_subtitle_test.cc
                  render_subtitles_test.cc
+                 reusable_dcp_assets_test.cc
                  scaling_test.cc
                  scoped_temporary_test.cc
                  silence_padding_test.cc
+                 show_playlist_test.cc
                  shuffler_test.cc
                  skip_frame_test.cc
                  socket_test.cc
@@ -219,9 +214,6 @@ def build(bld):
                  wav_writer_test.cc
                  zipper_test.cc
                  """
-
-    if not bld.env.DISABLE_GUI and not bld.env.STATIC_DCPOMATIC:
-        obj.source += " player_extension_test.cc"
 
     if bld.env.TARGET_LINUX and bld.env.ENABLE_DISK:
         obj.source += " disk_writer_test.cc"

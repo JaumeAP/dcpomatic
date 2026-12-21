@@ -130,7 +130,7 @@ BOOST_AUTO_TEST_CASE(wav_writer_samples_test)
 	BOOST_CHECK_CLOSE(double(sample24(d, 0)), 0.0, 1.0);
 	BOOST_CHECK_EQUAL(sample24(d, 0), 0);
 	BOOST_CHECK_EQUAL(sample24(d, 1), 8388607);
-	/* Same conversion as libdcp's SoundAssetWriter, so a DCDM WAV holds exactly the DCP's samples */
+	/* Same conversion as libdcp's SoundAssetWriter, so the WAV holds exactly the DCP's samples */
 	BOOST_CHECK_EQUAL(sample24(d, 2), -8388607);
 	BOOST_CHECK_EQUAL(sample24(d, 3), 4194304);
 }
