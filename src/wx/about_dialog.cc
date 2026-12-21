@@ -92,7 +92,7 @@ AboutDialog::AboutDialog(wxWindow* parent)
 	{
 		t = new StaticText(
 			this,
-			_("(C) 2012-2026 Carl Hetherington, Terrence Meiczinger\nAaron Boxer"),
+			_("(C) 2012-2026 Carl Hetherington, Terrence Meiczinger\nAaron Boxer, Jaume Puig"),
 			wxDefaultPosition, wxDefaultSize, wxALIGN_CENTER
 			);
 
