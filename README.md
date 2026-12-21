@@ -35,7 +35,8 @@ Sound MXF files added on their own (Carl has taken the first two parts as `Audio
 
 7. [#75](https://github.com/cth103/dcpomatic/pull/75): only the channels that have sound are mapped.
 
-Groundwork that stays after the DCDM export and import were taken out (two pull requests):
+Two pieces of code with no user in this tree yet (closed pull requests, kept with their tests; the DCDM export and import
+that used them live in the Pro):
 
 8. [#87](https://github.com/cth103/dcpomatic/pull/87): content remembers the codec and pixel format of its source.
 9. [#88](https://github.com/cth103/dcpomatic/pull/88): a writer for mono 24-bit WAV files.
