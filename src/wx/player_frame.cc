@@ -555,10 +555,6 @@ PlayerFrame::prepare_to_play_film(optional<float> crop_to_ratio)
 	set_menu_sensitivity();
 
 	_controls->set_film(_film);
-
-	for (auto extension: PlayerExtensions::instance()->get()) {
-		extension->film_changed();
-	}
 }
 
 
@@ -1655,6 +1651,11 @@ PlayerFrame::take_playlist_entry()
 	set_menu_sensitivity();
 
 	_controls->set_film(_film);
+
+	for (auto extension: PlayerExtensions::instance()->get()) {
+		extension->film_changed();
+	}
+
 	return playing;
 }
 
