@@ -261,7 +261,7 @@ DCDMImport::set_up(shared_ptr<Film> film) const
 		film->set_interop(true);
 	}
 	/* Lossless JPEG 2000 must be re-encoded, not copied into the DCP as it is */
-	film->set_reencode_j2k(_j2k);
+	film->set_reuse_behaviour(_j2k ? Film::ReuseBehaviour::RE_ENCODE : Film::ReuseBehaviour::RE_WRAP);
 
 	/* Enough channels for every sound file, and an even number of them */
 	int channels = film->audio_channels();
@@ -286,7 +286,7 @@ DCDMImport::set_up(shared_ptr<Film> film) const
 			auto picture = reel.pictures[i];
 			/* The pictures are X'Y'Z' already */
 			picture->video->unset_colour_conversion();
-			picture->set_video_frame_rate(film, film->video_frame_rate());
+			picture->set_video_frame_rate(film->video_frame_rate());
 			if (_three_d) {
 				picture->video->set_frame_type(i == 0 ? VideoFrameType::THREE_D_LEFT : VideoFrameType::THREE_D_RIGHT);
 			}
@@ -335,7 +335,7 @@ void
 DCDMImport::examine_and_add(shared_ptr<Film> film) const
 {
 	auto const all = content();
-	auto job = make_shared<ExamineContentJob>(film, all, false);
+	auto job = make_shared<ExamineContentJob>(all, false);
 	weak_ptr<Film> weak_film = film;
 	auto const self = *this;
 	job->Finished.connect([weak_film, self, all](Job::Result result) {

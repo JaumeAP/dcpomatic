@@ -447,7 +447,7 @@ BOOST_AUTO_TEST_CASE(dcdm_import_set_up_test)
 	export_dcdm(a, out, DCDMPictureFormat::J2K_LOSSLESS);
 
 	auto b = reimport("dcdm_import_set_up_test_b", out);
-	BOOST_CHECK(b->reencode_j2k());
+	BOOST_CHECK(b->reuse_behaviour() == Film::ReuseBehaviour::RE_ENCODE);
 	BOOST_CHECK(b->reel_type() == ReelType::BY_VIDEO_CONTENT);
 	BOOST_CHECK(!b->sequence());
 	BOOST_CHECK_EQUAL(b->video_frame_rate(), 24);

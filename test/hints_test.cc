@@ -590,7 +590,7 @@ BOOST_AUTO_TEST_CASE(hints_atmos_in_some_reels_of_a_dcp)
 	 * and 20-30 s (Atmos).
 	 */
 	auto check_trim = [&film, &some_dcp](int start, int end, bool hint) {
-		some_dcp->set_trim_start(film, dcpomatic::ContentTime::from_seconds(start));
+		some_dcp->set_trim_start(dcpomatic::ContentTime::from_seconds(start));
 		some_dcp->set_trim_end(dcpomatic::ContentTime::from_seconds(end));
 		BOOST_CHECK_MESSAGE(has_atmos_in_some_reels_hint(get_hints(film)) == hint, "trim " << start << " " << end);
 	};
