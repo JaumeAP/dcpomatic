@@ -218,20 +218,17 @@ jobs:
             exit 1
           }
 
-      # Layout of Carl's installer: executables and DLLs in bin/ (the player loads its
-      # extensions from bin/extensions/), and fonts, graphics, web/, xsd/, tags/ and ratings
+      # Layout of Carl's installer: executables and DLLs in bin/, and fonts, graphics, web/, xsd/, tags/ and ratings
       # in the folder above, where DCP-o-matic and libdcp look for their resources.
       - name: Package the player and the verifier
         run: |
           out=dcpomatic-plus-windows
-          mkdir -p $out/bin/extensions $out/web
+          mkdir -p $out/web
           b=dcpomatic/build/src
           cp $b/tools/dcpomatic2_player.exe $b/tools/dcpomatic2_verifier.exe $out/bin/
           cp $b/lib/*.dll $b/wx/*.dll $out/bin/
-          # No extension is built for Windows yet (the Atmos server needs POSIX sockets)
-          ls $b/extensions/*.dll > /dev/null 2>&1 && cp $b/extensions/*.dll $out/bin/extensions/ || rmdir $out/bin/extensions
           shopt -s nullglob
-          for f in $out/bin/*.exe $out/bin/*.dll $out/bin/extensions/*.dll; do
+          for f in $out/bin/*.exe $out/bin/*.dll; do
             PATH="$PWD/$out/bin:$PATH" ldd "$f" | awk '$3 ~ /^\/ucrt64\// { print $3 }'
           done | sort -u | xargs -r cp -t $out/bin/
           cp dcpomatic/fonts/LiberationSans-*.ttf $out/
@@ -247,7 +244,7 @@ jobs:
         run: |
           missing=0
           shopt -s nullglob
-          for f in dcpomatic-plus-windows/bin/*.exe dcpomatic-plus-windows/bin/*.dll dcpomatic-plus-windows/bin/extensions/*.dll; do
+          for f in dcpomatic-plus-windows/bin/*.exe dcpomatic-plus-windows/bin/*.dll; do
             if PATH="$PWD/dcpomatic-plus-windows/bin:/c/Windows/System32:/c/Windows" ldd "$f" | grep -i 'not found'; then
               echo "missing in $f"; missing=1
             fi

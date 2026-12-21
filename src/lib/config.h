@@ -706,11 +706,6 @@ public:
 		return _player_http_server_port;
 	}
 
-	/** @return the value of the setting key of the player extension called extension (see PlayerExtension),
-	 *  or none if it is not set.
-	 */
-	boost::optional<std::string> player_extension_setting(std::string const& extension, std::string const& key) const;
-
 	bool relative_paths() const {
 		return _relative_paths;
 	}
@@ -1301,9 +1296,6 @@ public:
 		maybe_set(_player_http_server_port, port);
 	}
 
-	/** Set the setting key of the player extension called extension, or remove it if value is none */
-	void set_player_extension_setting(std::string const& extension, std::string const& key, boost::optional<std::string> value);
-
 	void set_relative_paths(bool relative) {
 		maybe_set(_relative_paths, relative);
 	}
@@ -1567,8 +1559,6 @@ private:
 	bool _add_multiple_open_text_languages_to_isdcf_name;
 	bool _enable_player_http_server;
 	int _player_http_server_port;
-	/** Settings of player extensions: extension name to (key to value) */
-	std::map<std::string, std::map<std::string, std::string>> _player_extension_settings;
 	bool _relative_paths;
 	bool _layout_for_short_screen;
 	bool _enable_gpu;

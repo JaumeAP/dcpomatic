@@ -48,7 +48,6 @@
 #include "lib/font_config.h"
 #include "lib/job_manager.h"
 #include "lib/null_log.h"
-#include "lib/player_extension.h"
 #include "lib/show_playlist_content_store.h"
 #include "lib/text_content.h"
 #include "lib/update_checker.h"
@@ -290,10 +289,6 @@ PlayerFrame::PlayerFrame(bool auto_play)
 
 	setup_internal_player_server();
 	setup_http_server();
-	PlayerExtensions::instance()->load(PlayerExtensions::directory());
-	for (auto extension: PlayerExtensions::instance()->get()) {
-		extension->start(this, _viewer);
-	}
 
 	SetDropTarget(new DCPDropTarget(this));
 }
@@ -1261,9 +1256,6 @@ PlayerFrame::config_changed(Config::Property prop)
 	update_from_config(prop);
 
 	setup_http_server();
-	for (auto extension: PlayerExtensions::instance()->get()) {
-		extension->config_changed();
-	}
 }
 
 
@@ -1651,10 +1643,6 @@ PlayerFrame::take_playlist_entry()
 	set_menu_sensitivity();
 
 	_controls->set_film(_film);
-
-	for (auto extension: PlayerExtensions::instance()->get()) {
-		extension->film_changed();
-	}
 
 	return playing;
 }
