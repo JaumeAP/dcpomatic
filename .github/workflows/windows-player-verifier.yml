@@ -223,7 +223,7 @@ jobs:
       - name: Package the player and the verifier
         run: |
           out=dcpomatic-plus-windows
-          mkdir -p $out/web
+          mkdir -p $out/bin $out/web
           b=dcpomatic/build/src
           cp $b/tools/dcpomatic2_player.exe $b/tools/dcpomatic2_verifier.exe $out/bin/
           cp $b/lib/*.dll $b/wx/*.dll $out/bin/
