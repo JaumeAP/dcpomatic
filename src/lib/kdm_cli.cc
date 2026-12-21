@@ -1032,10 +1032,7 @@ try
 
 	if (command == "add-dkdm") {
 		auto dkdms = Config::instance()->dkdms();
-		auto dkdm = make_shared<DKDM>(dcp::EncryptedKDM(dcp::file_to_string(argv[optind])));
-		if (!dkdms->contains(dkdm->dkdm().id())) {
-			dkdms->add(dkdm);
-		}
+		dkdms->add(make_shared<DKDM>(dcp::EncryptedKDM(dcp::file_to_string(argv[optind]))));
 		Config::instance()->write_config();
 		return {};
 	}

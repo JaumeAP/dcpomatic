@@ -13,10 +13,10 @@ stops being an improvement here and is simply part of his code.
 
 The improvements, in plain words. All the links are pull requests to Carl.
 
-Subtitles, DKDMs, Atmos hints, channels and listening to HI and VI:
+Subtitles, DKDMs, channels and sign language (some of these have gone to the Pro, as noted):
 
-1. [#61](https://github.com/cth103/dcpomatic/pull/61): stops DKDMs that another DCP-o-matic program deleted from
-   coming back.
+1. [#61](https://github.com/cth103/dcpomatic/pull/61): stopping DKDMs that another DCP-o-matic program deleted from
+   coming back is no longer here (see also #110); it lives in the Pro.
 2. [#62](https://github.com/cth103/dcpomatic/pull/62): adds an empty open subtitle track whenever there are closed
    captions, so that some servers do not show the closed captions on the screen. Its empty text starts 4 seconds
    into the first reel, as Bv2.1 asks.
