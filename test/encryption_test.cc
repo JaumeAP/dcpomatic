@@ -34,6 +34,8 @@
 #include <dcp/reel_picture_asset.h>
 #include <dcp/reel_sound_asset.h>
 #include <dcp/reel_text_asset.h>
+#include <dcp/sound_asset.h>
+#include <fmt/format.h>
 #include <boost/test/unit_test.hpp>
 
 
@@ -221,5 +223,32 @@ BOOST_AUTO_TEST_CASE(turning_off_picture_encryption_does_not_reuse_picture)
 		make_dcp(film, TranscodeJob::ChangedBehaviour::IGNORE);
 		BOOST_REQUIRE(!wait_for_jobs());
 		BOOST_CHECK_EQUAL(picture_encrypted(film), encrypt_picture);
+	}
+}
+
+
+/** Check that unencrypted assets from a DCP are not copied into a DCP that should be encrypted */
+BOOST_AUTO_TEST_CASE(unencrypted_assets_are_not_copied_into_encrypted_dcp)
+{
+	auto source = new_test_film("unencrypted_assets_are_not_copied_into_encrypted_dcp_source", content_factory("test/data/red_24_with_sine.mp4"));
+	make_dcp(source, TranscodeJob::ChangedBehaviour::IGNORE);
+	BOOST_REQUIRE(!wait_for_jobs());
+
+	for (auto encrypt: { false, true }) {
+		auto film = new_test_film(
+			fmt::format("unencrypted_assets_are_not_copied_into_encrypted_dcp_{}", encrypt ? "encrypted" : "plain"),
+			{ make_shared<DCPContent>(source->dir(source->dcp_name())) }
+			);
+		film->set_reuse_behaviour(Film::ReuseBehaviour::COPY);
+		film->set_encrypt_picture(encrypt);
+		film->set_encrypt_sound(encrypt);
+		/* Check that this test is really about copying */
+		BOOST_CHECK_EQUAL(film->reusable_dcp_assets().empty(), encrypt);
+		make_dcp(film, TranscodeJob::ChangedBehaviour::IGNORE);
+		BOOST_REQUIRE(!wait_for_jobs());
+
+		BOOST_CHECK_EQUAL(picture_encrypted(film), encrypt);
+		auto const sound = find_file(film->dir(film->dcp_name()), "pcm_");
+		BOOST_CHECK_EQUAL(dcp::SoundAsset(sound).encrypted(), encrypt);
 	}
 }
