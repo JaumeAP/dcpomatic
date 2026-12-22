@@ -121,7 +121,8 @@ get_from_url(string url, bool pasv, bool skip_pasv_ip, ScopedTemporary& temp)
 	f.close();
 	curl_easy_cleanup(curl);
 	if (cr != CURLE_OK) {
-		return fmt::format(_("Download failed ({} error {})"), url, (int) cr);
+		/* Don't show any user name and password that are in the URL */
+		return fmt::format(_("Download failed ({} error {})"), url.substr(url.rfind('@') + 1), (int) cr);
 	}
 
 	return {};

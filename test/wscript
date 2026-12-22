@@ -141,6 +141,7 @@ def build(bld):
                  immersive_audio_origin_test.cc
                  image_proxy_test.cc
                  import_dcp_test.cc
+                 internet_test.cc
                  interrupt_encoder_test.cc
                  isdcf_name_test.cc
                  j2k_encode_threading_test.cc
