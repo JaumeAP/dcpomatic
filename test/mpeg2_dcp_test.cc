@@ -24,6 +24,7 @@
 #include "lib/dcp_content.h"
 #include "lib/dcp_film_encoder.h"
 #include "lib/film.h"
+#include "lib/make_dcp.h"
 #include "lib/mpeg2_encoder.h"
 #include "lib/transcode_job.h"
 #include "lib/video_encoding.h"
@@ -178,3 +179,16 @@ BOOST_AUTO_TEST_CASE(mpeg2_video_progress)
 	BOOST_CHECK_EQUAL(encoder.frames_done(), 240);
 }
 
+
+/** Check that we can make the same MPEG2 DCP twice */
+BOOST_AUTO_TEST_CASE(remake_mpeg2_dcp_test)
+{
+	auto film = new_test_film("remake_mpeg2_dcp_test", { content_factory("test/data/flat_red.png")[0] });
+	film->set_interop(true);
+	film->set_video_encoding(VideoEncoding::MPEG2);
+
+	for (int i = 0; i < 2; ++i) {
+		make_dcp(film, TranscodeJob::ChangedBehaviour::IGNORE);
+		BOOST_REQUIRE(!wait_for_jobs());
+	}
+}

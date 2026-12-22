@@ -352,6 +352,11 @@ ReelWriter::check_existing_picture_asset(boost::filesystem::path asset)
 	int const n = (dcp::filesystem::file_size(_info_file.path()) / J2KFrameInfo::size_on_disk()) - 1;
 	LOG_GENERAL("The last FI is {}; info file is {}, info size {}", n, dcp::filesystem::file_size(_info_file.path()), J2KFrameInfo::size_on_disk())
 
+	if (n < 0) {
+		/* No frame info was written: either we stopped very early or this is MPEG2 */
+		return 0;
+	}
+
 	Frame first_nonexistent_frame;
 	if (film()->three_d()) {
 		/* Start looking at the last left frame */
