@@ -24,6 +24,7 @@
 #include "lib/dcp_content.h"
 #include "lib/dcp_examiner.h"
 #include "lib/film.h"
+#include "lib/make_dcp.h"
 #include "test.h"
 #include <dcp/cpl.h>
 #include <dcp/dcp.h>
@@ -38,6 +39,8 @@
 
 using std::dynamic_pointer_cast;
 using std::make_shared;
+using std::shared_ptr;
+using std::string;
 
 
 BOOST_AUTO_TEST_CASE (smpte_dcp_with_subtitles_can_be_decrypted)
@@ -171,3 +174,52 @@ BOOST_AUTO_TEST_CASE(encrypt_only_text)
 	BOOST_CHECK_THROW(dcp_subtitle->xml_as_string(), dcp::ProgrammingError);
 }
 
+
+/** @return true if the picture MXF of the DCP that was made for this film is encrypted */
+static
+bool
+picture_encrypted(shared_ptr<const Film> film)
+{
+	auto const file = find_file(film->dir(film->dcp_name()), "j2c_");
+	return dcp::MonoJ2KPictureAsset(file).encrypted();
+}
+
+
+/** Check that a picture asset is not re-used after a change to whether the picture is encrypted,
+ *  when something else in the DCP is encrypted both before and after the change.
+ */
+BOOST_AUTO_TEST_CASE(change_of_picture_encryption_does_not_reuse_picture)
+{
+	auto film = new_test_film("change_of_picture_encryption_does_not_reuse_picture", { content_factory("test/data/flat_red.png")[0] });
+	film->set_use_isdcf_name(false);
+	film->set_encrypt_sound(true);
+
+	auto make = [film](string name, bool encrypt_picture) {
+		film->set_name(name);
+		film->set_encrypt_picture(encrypt_picture);
+		make_dcp(film, TranscodeJob::ChangedBehaviour::IGNORE);
+		BOOST_REQUIRE(!wait_for_jobs());
+		BOOST_CHECK_EQUAL(picture_encrypted(film), encrypt_picture);
+	};
+
+	make("plain", false);
+	make("encrypted", true);
+	make("plain-again", false);
+}
+
+
+/** As above, but starting with everything encrypted */
+BOOST_AUTO_TEST_CASE(turning_off_picture_encryption_does_not_reuse_picture)
+{
+	auto film = new_test_film("turning_off_picture_encryption_does_not_reuse_picture", { content_factory("test/data/flat_red.png")[0] });
+	film->set_use_isdcf_name(false);
+	film->set_encrypt_sound(true);
+
+	for (auto encrypt_picture: { true, false }) {
+		film->set_name(encrypt_picture ? "encrypted" : "plain");
+		film->set_encrypt_picture(encrypt_picture);
+		make_dcp(film, TranscodeJob::ChangedBehaviour::IGNORE);
+		BOOST_REQUIRE(!wait_for_jobs());
+		BOOST_CHECK_EQUAL(picture_encrypted(film), encrypt_picture);
+	}
+}

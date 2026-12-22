@@ -260,9 +260,12 @@ Film::video_identifier() const
 		+ "_" + fmt::to_string(_video_frame_rate)
 		+ "_" + fmt::to_string(video_bit_rate(video_encoding()));
 
-	if (encrypted()) {
-		/* This is insecure but hey, the key is in plaintext in metadata.xml */
-		s += "_E" + _key.hex();
+	if (encrypt_picture()) {
+		/* This is insecure but hey, the key is in plaintext in metadata.xml.
+		 * Note that this tag used to be _E, and was used when anything in the DCP was
+		 * encrypted, so there may be unencrypted picture assets remembered with that tag.
+		 */
+		s += "_EP" + _key.hex();
 	} else {
 		s += "_P";
 	}
