@@ -27,9 +27,11 @@
 
 #include "test.h"
 #include "lib/film.h"
+#include "lib/content_factory.h"
 #include "lib/dcp_content_type.h"
 #include "lib/image_content.h"
 #include "lib/ffmpeg_content.h"
+#include "lib/make_dcp.h"
 #include "lib/video_content.h"
 #include "lib/ratio.h"
 #include <dcp/equality_options.h>
@@ -177,4 +179,39 @@ BOOST_AUTO_TEST_CASE (recover_test_2d_encrypted, * boost::unit_test::depends_on(
 
 	dcp::EqualityOptions eq;
 	BOOST_CHECK (A->equals (B, eq, boost::bind (&note, _1, _2)));
+}
+
+
+/** Check that when we recover from a crash in the middle of a still the rest of the frames are
+ *  repeats of that still, and not of the first frame in the reel.
+ */
+BOOST_AUTO_TEST_CASE(recover_test_still)
+{
+	auto red = content_factory("test/data/flat_red.png")[0];
+	auto green = content_factory("test/data/flat_green.png")[0];
+	auto film = new_test_film("recover_test_still", { red, green });
+	red->video->set_length(24);
+	green->video->set_length(24);
+	green->set_position(film, dcpomatic::DCPTime::from_seconds(1));
+
+	auto video = [film]() {
+		return find_file(film->dir(film->dcp_name(false)), "j2c_");
+	};
+
+	make_dcp(film, TranscodeJob::ChangedBehaviour::IGNORE);
+	BOOST_REQUIRE(!wait_for_jobs());
+
+	boost::filesystem::path const original = "build/test/recover_test_still/original.mxf";
+	boost::filesystem::copy_file(video(), original);
+
+	/* Stop somewhere in the green */
+	boost::filesystem::resize_file(video(), boost::filesystem::file_size(video()) * 3 / 4);
+	make_dcp(film, TranscodeJob::ChangedBehaviour::IGNORE);
+	BOOST_REQUIRE(!wait_for_jobs());
+
+	auto A = make_shared<dcp::MonoJ2KPictureAsset>(original);
+	auto B = make_shared<dcp::MonoJ2KPictureAsset>(video());
+
+	dcp::EqualityOptions eq;
+	BOOST_CHECK(A->equals(B, eq, boost::bind(&note, _1, _2)));
 }
