@@ -65,7 +65,8 @@ Sign language video (the interpreter video carried on sound channel 15):
 KDMs from the command line, and Atmos from another DCP:
 
 19. [#111](https://github.com/cth103/dcpomatic/pull/111): `dcpomatic2_kdm_cli` downloads projector and server
-    certificates from their makers, and adds, lists, changes and removes cinemas and screens. The Plus never shows the
-    maker's user name and password in an error.
+    certificates from their makers, and adds, lists, changes and removes cinemas and screens. In the Plus it
+    never shows the maker's user name and password in an error.
 20. [#96](https://github.com/cth103/dcpomatic/pull/96): the Atmos sound of a DCP added to a film is copied as it is,
-    like its picture, sound and text, when neither DCP is encrypted.
+    like its picture, sound and text, when the film is set to copy existing assets, neither DCP is encrypted and the
+    Atmos is as long as the reel.

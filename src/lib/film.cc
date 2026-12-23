@@ -2875,8 +2875,10 @@ Film::reusable_dcp_assets() const
 	};
 
 	auto atmos_is_reusable = [this](shared_ptr<const DCPContent> dcp, vector<shared_ptr<const Content>> const& overlaps) {
-		/* The Atmos asset would be copied as it is, so it can't be used if either DCP is encrypted */
-		if (encrypt_sound() || dcp->encrypted()) {
+		/* The Atmos asset would be copied as it is, so it can't be used if either DCP is encrypted,
+		 * and there is no need to copy it if we are going to refer to it.
+		 */
+		if (encrypt_sound() || dcp->encrypted() || dcp->reference_atmos()) {
 			return false;
 		}
 		return std::none_of(overlaps.begin(), overlaps.end(), [dcp](shared_ptr<const Content> c) {

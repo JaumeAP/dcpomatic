@@ -340,3 +340,32 @@ BOOST_AUTO_TEST_CASE(reuse_dcp_asset_atmos_test7)
 	BOOST_REQUIRE(!atmos_asset_id(film).empty());
 	BOOST_CHECK(atmos_asset_id(film) != atmos_asset_id(input));
 }
+
+
+/** No Atmos pass-through when it is only the Atmos that is encrypted, or when it is to be referred to */
+BOOST_AUTO_TEST_CASE(reuse_dcp_asset_atmos_test8)
+{
+	auto input = make_atmos_dcp("reuse_dcp_asset_atmos_test8_input");
+	auto const dir = input->dir(input->dcp_name());
+
+	auto reusable_atmos = [&dir](bool reference) {
+		auto content = std::make_shared<DCPContent>(dir);
+		auto film = new_test_film("reuse_dcp_asset_atmos_test8", { content });
+		film->set_reuse_behaviour(Film::ReuseBehaviour::COPY);
+		film->set_interop(false);
+		content->set_reference_atmos(reference);
+		auto const assets = film->reusable_dcp_assets();
+		return std::count_if(assets.begin(), assets.end(), [](DCPAsset const& asset) { return asset.type() == DCPAsset::Type::ATMOS; });
+	};
+
+	BOOST_CHECK_EQUAL(reusable_atmos(false), 1);
+	BOOST_CHECK_EQUAL(reusable_atmos(true), 0);
+
+	{
+		auto const id = atmos_asset_id(input);
+		Editor editor(find_file(dir, "cpl_"));
+		editor.replace(id + "</Id>", id + "</Id><KeyId>urn:uuid:6affb8ee-0020-4dff-a53c-17652f6358ab</KeyId>");
+	}
+
+	BOOST_CHECK_EQUAL(reusable_atmos(false), 0);
+}

@@ -639,6 +639,9 @@ PlayerFrame::examine_content()
 	for (auto i: dcp->text) {
 		i->set_use(true);
 	}
+
+	/* Another CPL may not have the same channels, or Atmos */
+	update_view_audio_menu();
 }
 
 
