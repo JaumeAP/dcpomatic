@@ -40,6 +40,7 @@
 
 #include <dcp/atmos_frame.h>
 #include <dcp/types.h>
+#include <set>
 #include <string>
 
 
@@ -131,6 +132,8 @@ private:
 	boost::mutex _atmos_mutex;
 	std::vector<dcpomatic::DCPTimePeriod> _reel_periods;
 	int _atmos_reel = -1;
+	/** Numbers (from 1) of the reels that have an atmos.mxf */
+	std::set<int> _atmos_reels_written;
 	std::shared_ptr<dcp::AtmosAsset> _atmos_asset;
 	std::shared_ptr<dcp::AtmosAssetWriter> _atmos_writer;
 	boost::signals2::scoped_connection _atmos_connection;

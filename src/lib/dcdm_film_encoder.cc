@@ -279,6 +279,7 @@ DCDMFilmEncoder::atmos(shared_ptr<const dcp::AtmosFrame> frame, DCPTime time, At
 		_atmos_asset = metadata.create(dcp::Fraction(_film->video_frame_rate(), 1));
 		_atmos_writer = _atmos_asset->start_write(dir / "atmos.mxf");
 		_atmos_reel = reel;
+		_atmos_reels_written.insert(reel + 1);
 		/* The first frame is repeated for the length of the head leader, so that the Atmos lines up with the pictures and sound */
 		for (int i = 0; i < dcdm_leader_frames(_film->video_frame_rate()); ++i) {
 			_atmos_writer->write(frame);
@@ -323,6 +324,11 @@ DCDMFilmEncoder::reel_directory(int reel) const
 void
 DCDMFilmEncoder::go()
 {
+	/* Another export to the same folder may have run since we were made.  Our own Atmos may be there already */
+	if (dcp::filesystem::exists(reel_directory(0) / "audio") || dcp::filesystem::exists(_output / "DCDM_INCOMPLETE.txt")) {
+		throw std::runtime_error(fmt::format(_("The DCDM output folder {} is not empty."), _output.string()));
+	}
+
 	try {
 		do_go();
 	} catch (std::exception& e) {
@@ -896,7 +902,11 @@ DCDMFilmEncoder::write_info() const
 	line(fmt::format("Framing: RP 428-4 5.2.4: each file starts at picture start with {} s of silence holding a one-frame 1 kHz", leader / rate));
 	line("        -20 dBFS two-pop 2 s before the first frame of action, then the program, then 2 s and one frame");
 	line("        with the tail pop 2 s after the start of the last frame of action");
-	line(fmt::format("Atmos: {}", _film->contains_atmos_content() ? "yes (atmos.mxf in each reel that has Atmos; its first frame is repeated for the length of the head leader)" : "no"));
+	string atmos_reels;
+	for (auto reel: _atmos_reels_written) {
+		atmos_reels += (atmos_reels.empty() ? "" : ", ") + fmt::to_string(reel);
+	}
+	line(fmt::format("Atmos: {}", atmos_reels.empty() ? string("no") : fmt::format("yes (atmos.mxf in reels {}; its first frame is repeated for the length of the head leader)", atmos_reels)));
 	line("");
 	line("TEXT");
 	line(fmt::format("Open subtitles: {}", open_subtitles ? "yes (subtitles/subtitles.xml)" : "no"));
@@ -924,7 +934,7 @@ DCDMFilmEncoder::write_info() const
 	if (open_subtitles || !caption_tracks.empty()) {
 		line("SMPTE ST 428-7   D-Cinema Distribution Master - Subtitle");
 	}
-	if (_film->contains_atmos_content()) {
+	if (!_atmos_reels_written.empty()) {
 		line("SMPTE ST 429-18  D-Cinema Packaging - Immersive Audio Track File");
 	}
 

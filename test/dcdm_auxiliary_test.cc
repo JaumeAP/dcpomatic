@@ -101,12 +101,12 @@ make_film(string name, int grey, float gain)
 
 static
 fs::path
-export_dcdm(shared_ptr<Film> film, string name)
+export_dcdm(shared_ptr<Film> film, string name, DCDMPictureFormat format = DCDMPictureFormat::J2K_LOSSLESS)
 {
 	auto const out = fs::path("build/test") / name;
 	dcp::filesystem::remove_all(out);
 	auto job = make_shared<TranscodeJob>(film, TranscodeJob::ChangedBehaviour::IGNORE);
-	job->set_encoder(make_shared<DCDMFilmEncoder>(film, job, out));
+	job->set_encoder(make_shared<DCDMFilmEncoder>(film, job, out, format));
 	JobManager::instance()->add(job);
 	BOOST_REQUIRE(!wait_for_jobs());
 	return out;
@@ -173,8 +173,32 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_good_dcdm_test)
 	spit(manifest, bad);
 	BOOST_CHECK(mentions(dcdm_verify(dcdm, manifest), "SHA-256"));
 
+	/* It can be in the DCDM, and written again there */
+	auto const inside = dcdm / "manifest.txt";
+	dcdm_write_manifest(dcdm, inside);
+	dcdm_write_manifest(dcdm, inside);
+	BOOST_CHECK_MESSAGE(dcdm_verify(dcdm, inside).ok(), boost::join(dcdm_verify(dcdm, inside).problems, "\n"));
+
+	/* One that cannot be written is an error */
+	BOOST_CHECK_THROW(dcdm_write_manifest(dcdm, dcdm / "no_such_folder" / "manifest.txt"), std::runtime_error);
+
 	dcp::filesystem::remove_all(dcdm);
 	dcp::filesystem::remove(manifest);
+}
+
+
+BOOST_AUTO_TEST_CASE(dcdm_verify_dpx_test)
+{
+	auto const dcdm = export_dcdm(make_film("dcdm_verify_dpx_film", 0x40, 0), "dcdm_verify_dpx_out", DCDMPictureFormat::DPX);
+	auto const result = dcdm_verify(dcdm);
+	BOOST_CHECK_MESSAGE(result.ok(), boost::join(result.problems, "\n"));
+
+	auto const picture = dcdm / "frame_00000200.dpx";
+	auto const whole = slurp(picture);
+	spit(picture, whole.substr(0, whole.size() - 1));
+	BOOST_CHECK(mentions(dcdm_verify(dcdm), "frame_00000200.dpx"));
+
+	dcp::filesystem::remove_all(dcdm);
 }
 
 
@@ -186,6 +210,10 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_finds_damage_test)
 	/* A missing picture, a picture that is not a codestream, a sound file cut short, and a pop that is gone */
 	dcp::filesystem::remove(dcdm / "picture" / "00000100.pdc.j2c");
 	spit(dcdm / "picture" / "00000101.pdc.j2c", "not a codestream");
+	auto const whole = slurp(dcdm / "picture" / "00000102.pdc.j2c");
+	spit(dcdm / "picture" / "00000102.pdc.j2c", whole.substr(0, whole.size() - 1));
+	/* A COD marker of length 2 at the end of the file */
+	spit(dcdm / "picture" / "00000103.pdc.j2c", string("\xff\x4f\xff\x52\x00\x02\xff\xd9", 8));
 	auto cut = slurp(dcdm / "audio" / "L.wav");
 	spit(dcdm / "audio" / "L.wav", cut.substr(0, cut.size() - 3));
 	auto silent = slurp(dcdm / "audio" / "R.wav");
@@ -195,6 +223,8 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_finds_damage_test)
 	auto const result = dcdm_verify(dcdm);
 	BOOST_CHECK(mentions(result, "00000100.pdc.j2c"));
 	BOOST_CHECK(mentions(result, "00000101.pdc.j2c"));
+	BOOST_CHECK(mentions(result, "00000102.pdc.j2c: cut short"));
+	BOOST_CHECK(mentions(result, "00000103.pdc.j2c: COD too short"));
 	BOOST_CHECK(mentions(result, "L.wav"));
 	BOOST_CHECK(mentions(result, "R.wav"));
 	BOOST_CHECK(!result.ok());
@@ -260,6 +290,95 @@ BOOST_AUTO_TEST_CASE(dcdm_add_version_same_mix_stores_nothing_test)
 }
 
 
+/** The paths in the index are right however the folders are given, and it keeps the names of the caption tracks */
+BOOST_AUTO_TEST_CASE(dcdm_add_version_paths_test)
+{
+	auto const base = export_dcdm(make_film("dcdm_paths_base_film", 0x40, 0), "dcdm_paths_base");
+	auto const version = export_dcdm(make_film("dcdm_paths_version_film", 0x40, -6), "dcdm_paths_version");
+	auto const auxiliary = fs::path("build/test/dcdm_paths_auxiliary");
+	dcp::filesystem::remove_all(auxiliary);
+	spit(version / "DCDM_INFO.txt", slurp(version / "DCDM_INFO.txt") + "  Track: 01_Catal_.xml = Català\n");
+
+	/* A trailing slash, an absolute path and a relative one */
+	dcdm_add_version(base.string() + "/", dcp::filesystem::absolute(version), auxiliary, "quiet");
+
+	auto const info = slurp(auxiliary / "AUXILIAR_INFO.txt");
+	BOOST_CHECK(info.find("  Picture: dcdm_paths_base/picture\n") != string::npos);
+	BOOST_CHECK(info.find("  Track: 01_Catal_.xml = Català\n") != string::npos);
+	BOOST_CHECK(info.find("sound C.wav = dcdm_paths_base/audio-quiet/C.wav\n") != string::npos);
+	BOOST_CHECK(info.find("sound L.wav = ../dcdm_paths_base/audio/L.wav\n") != string::npos);
+	auto const result = dcdm_verify_auxiliary(auxiliary);
+	BOOST_CHECK_MESSAGE(result.ok(), boost::join(result.problems, "\n"));
+
+	fs::remove_all(base);
+	dcp::filesystem::remove_all(auxiliary);
+}
+
+
+/** Nothing is lost when a version cannot be added */
+BOOST_AUTO_TEST_CASE(dcdm_add_version_failure_keeps_version_test)
+{
+	auto const base = export_dcdm(make_film("dcdm_failure_base_film", 0x40, 0), "dcdm_failure_base");
+	auto const version = export_dcdm(make_film("dcdm_failure_version_film", 0x40, -6), "dcdm_failure_version");
+	auto const auxiliary = fs::path("build/test/dcdm_failure_auxiliary");
+	dcp::filesystem::remove_all(auxiliary);
+	auto const sound = slurp(version / "audio" / "C.wav");
+
+	/* The DCDM itself, and folders that would be deleted with the version */
+	BOOST_CHECK_THROW(dcdm_add_version(base, base, auxiliary, "same"), std::runtime_error);
+	BOOST_CHECK_THROW(dcdm_add_version(base, version, version / "auxiliary", "inside"), std::runtime_error);
+	BOOST_CHECK_THROW(dcdm_add_version(base, version, auxiliary, "two\nlines"), std::runtime_error);
+
+	/* A picture of the DCDM that cannot be read is not the same as the version's */
+	auto const picture = base / "picture" / "00000010.pdc.j2c";
+	fs::permissions(picture, fs::no_perms);
+	BOOST_CHECK_THROW(dcdm_add_version(base, version, auxiliary, "quiet"), std::runtime_error);
+	fs::permissions(picture, fs::owner_read | fs::owner_write);
+
+	/* The index cannot be written: a folder is in the way of its temporary file */
+	dcp::filesystem::create_directories(auxiliary / "AUXILIAR_INFO.txt.tmp");
+	BOOST_CHECK_THROW(dcdm_add_version(base, version, auxiliary, "quiet"), std::exception);
+
+	BOOST_CHECK(dcp::filesystem::exists(base / "audio" / "C.wav"));
+	BOOST_CHECK(slurp(version / "audio" / "C.wav") == sound);
+	BOOST_CHECK(!dcp::filesystem::exists(auxiliary / "dcdm_failure_base" / "audio-quiet" / "C.wav"));
+	BOOST_CHECK(!dcp::filesystem::exists(auxiliary / "AUXILIAR_INFO.txt"));
+
+	for (auto const& dir: { base, version, auxiliary }) {
+		fs::remove_all(dir);
+	}
+}
+
+
+/** A DCDM with Atmos in only one of its reels is good, and is not if that reel's Atmos goes */
+BOOST_AUTO_TEST_CASE(dcdm_verify_atmos_in_one_reel_test)
+{
+	auto film = make_film("dcdm_verify_atmos_film", 0x40, 0);
+	auto atmos = content_factory("test/data/atmos_0.mxf")[0];
+	film->examine_and_add_content({atmos});
+	BOOST_REQUIRE(!wait_for_jobs());
+	film->set_sequence(false);
+	atmos->set_position(film, dcpomatic::DCPTime());
+	atmos->set_trim_end(dcpomatic::ContentTime::from_frames(atmos->full_length(film).frames_round(24) - 12, 24));
+	film->set_reel_type(ReelType::CUSTOM);
+	auto const atmos_end = atmos->end(film);
+	BOOST_REQUIRE(atmos_end < film->length());
+	film->set_custom_reel_boundaries({ atmos_end });
+	BOOST_REQUIRE_EQUAL(film->reels().size(), 2U);
+
+	auto const dcdm = export_dcdm(film, "dcdm_verify_atmos_out");
+	BOOST_REQUIRE(dcp::filesystem::exists(dcdm / "reel_01" / "atmos.mxf"));
+	BOOST_REQUIRE(!dcp::filesystem::exists(dcdm / "reel_02" / "atmos.mxf"));
+	auto const result = dcdm_verify(dcdm);
+	BOOST_CHECK_MESSAGE(result.ok(), boost::join(result.problems, "\n"));
+
+	dcp::filesystem::remove(dcdm / "reel_01" / "atmos.mxf");
+	BOOST_CHECK(mentions(dcdm_verify(dcdm), "reel 1: no atmos.mxf"));
+
+	dcp::filesystem::remove_all(dcdm);
+}
+
+
 BOOST_AUTO_TEST_CASE(dcdm_link_identical_pictures_test)
 {
 	auto const a = export_dcdm(make_film("dcdm_link_a_film", 0x40, 0), "dcdm_link_a");
@@ -278,13 +397,21 @@ BOOST_AUTO_TEST_CASE(dcdm_link_identical_pictures_test)
 	/* Running it again changes nothing */
 	BOOST_CHECK_EQUAL(dcdm_link_identical_pictures(a, b), 192 + 24);
 
+	/* Adding a version whose pictures are links to the DCDM's leaves the DCDM's permissions alone */
+	auto const permissions = fs::status(a / "picture" / "00000000.pdc.j2c").permissions();
+	auto const auxiliary = fs::path("build/test/dcdm_link_auxiliary");
+	dcp::filesystem::remove_all(auxiliary);
+	dcdm_add_version(a, b, auxiliary, "linked");
+	BOOST_CHECK(fs::status(a / "picture" / "00000000.pdc.j2c").permissions() == permissions);
+	dcp::filesystem::remove_all(auxiliary);
+
 	/* A picture that differs stays its own */
 	auto const c = export_dcdm(make_film("dcdm_link_c_film", 0x10, 0), "dcdm_link_c");
 	auto const shared = dcdm_link_identical_pictures(a, c);
 	BOOST_CHECK_EQUAL(shared, 192);
 	BOOST_CHECK(!fs::equivalent(a / "picture" / "00000200.pdc.j2c", c / "picture" / "00000200.pdc.j2c"));
 
-	for (auto const& dir: { a, b, c }) {
+	for (auto const& dir: { a, c }) {
 		fs::remove_all(dir);
 	}
 }

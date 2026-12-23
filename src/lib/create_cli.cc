@@ -512,12 +512,33 @@ CreateCLI::make_film(function<void (string)> error) const
 	for (auto cli_content: content) {
 		auto const can = dcp::filesystem::canonical(cli_content.path);
 		vector<shared_ptr<::Content>> film_content_list;
-		shared_ptr<DCDMImport> dcdm;
+
+		auto wait_for_jobs = [jm]() {
+			while (jm->work_to_do()) {
+				dcpomatic_sleep_seconds(1);
+			}
+
+			while (signal_manager->ui_idle() > 0) {}
+		};
 
 		if (DCDMImport::valid(can)) {
-			dcdm = make_shared<DCDMImport>(can);
-			film_content_list = dcdm->content();
-		} else if (dcp::filesystem::exists(can / "ASSETMAP") || (dcp::filesystem::exists(can / "ASSETMAP.xml"))) {
+			/* The DCDM says how each of its files is used, so the options for content do not apply */
+			DCDMImport(can).examine_and_add(film);
+			wait_for_jobs();
+			/* The import sets these from the DCDM: what was asked for wins */
+			if (_container_ratio) {
+				film->set_container(*_container_ratio);
+			}
+			if (_twok || _fourk) {
+				film->set_resolution(_fourk ? Resolution::FOUR_K : Resolution::TWO_K);
+			}
+			if (_twod || _threed) {
+				film->set_three_d(_threed);
+			}
+			continue;
+		}
+
+		if (dcp::filesystem::exists(can / "ASSETMAP") || (dcp::filesystem::exists(can / "ASSETMAP.xml"))) {
 			auto dcp = make_shared<DCPContent>(can);
 			film_content_list.push_back(dcp);
 			if (cli_content.kdm) {
@@ -531,17 +552,8 @@ CreateCLI::make_film(function<void (string)> error) const
 			film_content_list = content_factory(can);
 		}
 
-		if (dcdm) {
-			dcdm->examine_and_add(film);
-		} else {
-			film->examine_and_add_content(film_content_list);
-		}
-
-		while (jm->work_to_do()) {
-			dcpomatic_sleep_seconds(1);
-		}
-
-		while (signal_manager->ui_idle() > 0) {}
+		film->examine_and_add_content(film_content_list);
+		wait_for_jobs();
 
 		for (auto film_content: film_content_list) {
 			if (auto video = film_content->video) {

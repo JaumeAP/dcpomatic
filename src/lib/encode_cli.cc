@@ -557,8 +557,13 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 	}
 
 	if (verify_dcdm) {
-		auto const result = boost::filesystem::exists(*verify_dcdm / "AUXILIAR_INFO.txt") ?
-			dcdm_verify_auxiliary(*verify_dcdm, dcdm_manifest) : dcdm_verify(*verify_dcdm, dcdm_manifest);
+		DCDMVerification result;
+		try {
+			result = dcp::filesystem::exists(*verify_dcdm / "AUXILIAR_INFO.txt") ?
+				dcdm_verify_auxiliary(*verify_dcdm, dcdm_manifest) : dcdm_verify(*verify_dcdm, dcdm_manifest);
+		} catch (std::exception& e) {
+			return fmt::format("Cannot check {}: {}\n", verify_dcdm->string(), e.what());
+		}
 		for (auto const& problem: result.problems) {
 			out(fmt::format("{}\n", problem));
 		}

@@ -42,6 +42,7 @@
 #include <fmt/format.h>
 #include <boost/algorithm/string.hpp>
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <stdexcept>
 
@@ -148,6 +149,11 @@ DCDMImport::DCDMImport(boost::filesystem::path directory)
 				track_names[boost::trim_copy(line.substr(6, equals - 6))] = line.substr(equals + 3);
 			}
 		}
+	}
+
+	/* The film would not accept these */
+	if ((_frame_rate && (*_frame_rate < 1 || *_frame_rate > 120)) || _leader_frames < 0) {
+		throw std::runtime_error(fmt::format(_("{} is damaged: its frame rate or its head leader is not possible."), (directory / info_file).string()));
 	}
 
 	/* One reel is written in the folder itself, more in reel_01, reel_02 ... */
@@ -283,7 +289,8 @@ DCDMImport::set_up(shared_ptr<Film> film) const
 
 	if (!_reels.empty() && !_reels.front().pictures.empty()) {
 		if (auto size = _reels.front().pictures.front()->video->size()) {
-			film->set_container(Ratio::from_id(size->ratio() > 2.3 ? "239" : "185"), false);
+			auto const full_frame = std::abs(size->ratio() - Ratio::from_id("190").ratio()) < 0.01;
+			film->set_container(Ratio::from_id(size->ratio() > 2.3 ? "239" : (full_frame ? "190" : "185")), false);
 			film->set_resolution(size->width > 2048 || size->height > 1080 ? Resolution::FOUR_K : Resolution::TWO_K, false);
 		}
 	}
@@ -310,6 +317,10 @@ DCDMImport::set_up(shared_ptr<Film> film) const
 		}
 
 		for (auto const& sound: reel.sound) {
+			if (!sound.content->audio) {
+				/* Not really a sound file */
+				continue;
+			}
 			sound.content->set_trim_start(leader);
 			sound.content->set_trim_end(tail);
 			auto mapping = sound.content->audio->mapping();

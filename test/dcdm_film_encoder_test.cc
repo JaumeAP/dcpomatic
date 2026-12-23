@@ -531,6 +531,25 @@ BOOST_AUTO_TEST_CASE(dcdm_atmos_trimmed_test)
 }
 
 
+/** Two exports to one empty folder, both made before either runs: the second must not write over the first */
+BOOST_AUTO_TEST_CASE(dcdm_two_exports_to_one_folder_test)
+{
+	auto film = new_test_film("dcdm_two_exports_to_one_folder_test");
+	dpx_content(film, make_dpx_sequence("build/test/dcdm_two_exports_to_one_folder_test_src", 2));
+	auto const out = boost::filesystem::path("build/test/dcdm_two_exports_to_one_folder_test_out");
+	dcp::filesystem::remove_all(out);
+
+	DCDMFilmEncoder first(film, std::weak_ptr<Job>(), out);
+	DCDMFilmEncoder second(film, std::weak_ptr<Job>(), out);
+	first.go();
+	BOOST_CHECK_THROW(second.go(), std::runtime_error);
+	BOOST_CHECK(dcp::filesystem::exists(out / "DCDM_INFO.txt"));
+	BOOST_CHECK(!dcp::filesystem::exists(out / "DCDM_INCOMPLETE.txt"));
+
+	dcp::filesystem::remove_all(out);
+}
+
+
 BOOST_AUTO_TEST_CASE(dcdm_no_atmos_test)
 {
 	auto film = new_test_film("dcdm_no_atmos_test");

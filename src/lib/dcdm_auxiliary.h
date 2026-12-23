@@ -25,10 +25,10 @@
  *  A DCDM is one composition (SMPTE ST 428 defines its files, not a folder of several versions), so a new DCDM is
  *  made only when the picture differs.  The other versions of a picture (a 5.1 mix, another language, other text)
  *  go into an auxiliary folder beside the DCDMs, which is not a DCDM: for each version it holds only the files
- *  that are not already, byte for byte, in the DCDM or in the folder, and AUXILIAR_INFO.txt lists, version by
+ *  that are not already (by the tests below) in the DCDM or in the folder, and AUXILIAR_INFO.txt lists, version by
  *  version, the file to take for every channel, Atmos and text file of every reel.
  *
- *  Layout: <auxiliary>/<DCDM folder name>/reel_NN/{audio,atmos,text}-<version>/..., and AUXILIAR_INFO.txt.
+ *  Layout: <auxiliary>/<DCDM folder name>/reel_NN/{audio,subtitles,captions}-<version>/... or atmos-<version>.mxf, and AUXILIAR_INFO.txt.
  */
 
 
@@ -39,6 +39,7 @@
 #include <dcp/types.h>
 #include <boost/filesystem.hpp>
 #include <boost/optional.hpp>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -46,7 +47,6 @@
 /** What DCDM_INFO.txt says about a DCDM that DCP-o-matic wrote */
 struct DCDMInfo
 {
-	std::string title;
 	bool j2k = false;
 	int leader = 0;
 	dcp::Size size;
@@ -58,7 +58,10 @@ struct DCDMInfo
 	std::vector<std::string> channels;
 	int sample_rate = 0;
 	bool atmos = false;
-	bool interop = false;
+	/** Numbers (from 1) of the reels that have Atmos; empty if DCDM_INFO.txt was written before it gave them */
+	std::set<int> atmos_reels;
+	/** `file name = track name' of each closed caption track */
+	std::vector<std::string> tracks;
 };
 
 /** @throw std::runtime_error if @param dcdm has no DCDM_INFO.txt */
@@ -73,7 +76,7 @@ std::vector<boost::filesystem::path> dcdm_reel_directories(boost::filesystem::pa
  */
 boost::optional<size_t> dcdm_wav_data_offset(boost::filesystem::path path);
 
-/** @return true if two DCDM WAV files have the same format and length and length and no sample differs by more than 1 LSB.
+/** @return true if two DCDM WAV files have the same format and length and no sample differs by more than 1 LSB.
  *  Encoding the same mix twice can round some samples differently by 1 LSB; that is still the same mix.
  */
 bool dcdm_same_sound(boost::filesystem::path a, boost::filesystem::path b);
@@ -86,12 +89,12 @@ bool dcdm_same_atmos(boost::filesystem::path a, boost::filesystem::path b);
 /** @return true if two text XML files are the same apart from their asset ID and issue date */
 bool dcdm_same_text(boost::filesystem::path a, boost::filesystem::path b);
 
-/** Move a version, exported as a DCDM without pictures into @param version, into @param auxiliary as a version of
+/** Move a version, exported as a DCDM with the same pictures into @param version, into @param auxiliary as a version of
  *  the picture of @param dcdm called @param name.  Each WAV, Atmos MXF, text XML and font that is already in the
  *  DCDM or in the auxiliary folder (by the tests above) is not stored again.  AUXILIAR_INFO.txt gets the version's
  *  entry.  @param version is removed.
- *  @throw std::runtime_error if the version's frame rate, head leader or reels are not the DCDM's, or the name is
- *  already used; nothing is changed then.
+ *  @throw std::runtime_error if the version's pictures, frame rate, head leader or reels are not the DCDM's, the name
+ *  is already used or a file cannot be written; the version and the index are not changed then.
  */
 void dcdm_add_version(boost::filesystem::path dcdm, boost::filesystem::path version, boost::filesystem::path auxiliary, std::string name);
 
