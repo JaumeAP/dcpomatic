@@ -341,6 +341,7 @@ public:
 #endif
 
 		_config_changed_connection = Config::instance()->Changed.connect(boost::bind(&DOMFrame::config_changed, this, _1));
+		_dkdms_changed_connection = Config::instance()->DKDMsChangedByOtherProgram.connect(boost::bind(&DOMFrame::dkdms_changed_by_other_program, this));
 		config_changed(Config::OTHER);
 
 		_analytics_message_connection = Analytics::instance()->Message.connect(boost::bind(&DOMFrame::analytics_message, this, _1, _2));
@@ -1395,6 +1396,7 @@ private:
 		   now (without, as far as I can see, any way for us to find out).
 		*/
 		_config_changed_connection.disconnect();
+		_dkdms_changed_connection.disconnect();
 
 		/* Also stop hearing about analytics-related stuff */
 		_analytics_message_connection.disconnect();
@@ -1656,6 +1658,18 @@ private:
 		m->Append(help, _("&Help"));
 	}
 
+	void dkdms_changed_by_other_program()
+	{
+		/* This is signalled from whichever thread is writing the config */
+		signal_manager->when_idle([this]() {
+			message_dialog(
+				this,
+				_("Another DCP-o-matic program has added or removed DKDMs since this one last looked at them.  "
+				  "The list of DKDMs has been updated to include those changes.")
+				);
+		});
+	}
+
 	void config_changed(Config::Property what)
 	{
 		/* Instantly save any config changes when using the DCP-o-matic GUI */
@@ -1810,6 +1824,7 @@ private:
 	wxMenuItem* _view_audio_vi = nullptr;
 	wxMenuItem* _view_audio_atmos_reference = nullptr;
 	boost::signals2::scoped_connection _config_changed_connection;
+	boost::signals2::scoped_connection _dkdms_changed_connection;
 	boost::signals2::scoped_connection _analytics_message_connection;
 	bool _update_news_requested = false;
 	shared_ptr<Content> _clipboard;
