@@ -331,7 +331,7 @@ private:
 					if (dcdm) {
 						dcdm_verify_report({{ path, *dcdm }}, formatter);
 					} else {
-						dcp::verify_report({ jobs[i]->result() }, formatter);
+						dcp::verify_report({jobs[i]->result()}, formatter);
 					}
 				} catch (exception& e) {
 					error_dialog(this, wxString::Format(_("Could not write the log %s"), std_to_wx(log.string())), std_to_wx(e.what()));

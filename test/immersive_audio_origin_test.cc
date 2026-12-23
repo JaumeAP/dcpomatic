@@ -65,7 +65,7 @@ frame_with_preamble(vector<uint8_t> payload)
 }
 
 
-static vector<uint8_t> const dolby_frame = frame_with_preamble({ 0x11, 0x01, 0x0e, 0x00, 0x00, 0x00 });
+static vector<uint8_t> const dolby_frame = frame_with_preamble({0x11, 0x01, 0x0e, 0x00, 0x00, 0x00});
 
 
 /** @return @param value as a Plex(8) field of ST 2098-2 (5.2) */
@@ -245,7 +245,7 @@ dlc(DLC const& d)
 }
 
 static vector<uint8_t> const other_preamble_value = { 0x22, 0x02, 0x0f, 0x00, 0x00, 0x00 };
-static vector<uint8_t> const other_frame = frame_with_preamble({ 0x22, 0x02, 0x0f, 0x00, 0x00, 0x00 });
+static vector<uint8_t> const other_frame = frame_with_preamble({0x22, 0x02, 0x0f, 0x00, 0x00, 0x00});
 
 
 static boost::filesystem::path
@@ -379,11 +379,11 @@ BOOST_AUTO_TEST_CASE(immersive_audio_origin_exact_test)
 	BOOST_CHECK(immersive_audio_origin(write_atmos("immersive_audio_origin_exact_tag", "Dolby Laboratories", tag)) == ImmersiveAudioOrigin::IAB);
 
 	/* Only the last of Dolby's three bytes differs */
-	BOOST_CHECK(immersive_audio_origin(write_atmos("immersive_audio_origin_exact_third_byte", "Dolby Laboratories", frame_with_preamble({ 0x11, 0x01, 0x0f, 0x00, 0x00, 0x00 }))) == ImmersiveAudioOrigin::IAB);
-	BOOST_CHECK(immersive_audio_origin(write_atmos("immersive_audio_origin_exact_third_byte_03", "Dolby Laboratories", frame_with_preamble({ 0x11, 0x01, 0x03, 0x00, 0x00, 0x00 }))) == ImmersiveAudioOrigin::IAB);
+	BOOST_CHECK(immersive_audio_origin(write_atmos("immersive_audio_origin_exact_third_byte", "Dolby Laboratories", frame_with_preamble({0x11, 0x01, 0x0f, 0x00, 0x00, 0x00}))) == ImmersiveAudioOrigin::IAB);
+	BOOST_CHECK(immersive_audio_origin(write_atmos("immersive_audio_origin_exact_third_byte_03", "Dolby Laboratories", frame_with_preamble({0x11, 0x01, 0x03, 0x00, 0x00, 0x00}))) == ImmersiveAudioOrigin::IAB);
 	/* The first or second byte differs from the older preamble */
-	BOOST_CHECK(immersive_audio_origin(write_atmos("immersive_audio_origin_exact_old_first_byte", "Dolby Laboratories", frame_with_preamble({ 0x12, 0x01, 0x02, 0x00, 0x00, 0x00 }))) == ImmersiveAudioOrigin::IAB);
-	BOOST_CHECK(immersive_audio_origin(write_atmos("immersive_audio_origin_exact_old_second_byte", "Dolby Laboratories", frame_with_preamble({ 0x11, 0x00, 0x02, 0x00, 0x00, 0x00 }))) == ImmersiveAudioOrigin::IAB);
+	BOOST_CHECK(immersive_audio_origin(write_atmos("immersive_audio_origin_exact_old_first_byte", "Dolby Laboratories", frame_with_preamble({0x12, 0x01, 0x02, 0x00, 0x00, 0x00}))) == ImmersiveAudioOrigin::IAB);
+	BOOST_CHECK(immersive_audio_origin(write_atmos("immersive_audio_origin_exact_old_second_byte", "Dolby Laboratories", frame_with_preamble({0x11, 0x00, 0x02, 0x00, 0x00, 0x00}))) == ImmersiveAudioOrigin::IAB);
 }
 
 

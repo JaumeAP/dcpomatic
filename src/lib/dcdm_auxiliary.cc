@@ -382,6 +382,9 @@ make_writable(boost::filesystem::path const& path)
 int
 dcdm_link_identical_pictures(boost::filesystem::path dcdm, boost::filesystem::path other)
 {
+	dcdm = dcdm_canonical_folder(dcdm);
+	other = dcdm_canonical_folder(other);
+
 	auto const a = dcdm_reel_directories(dcdm);
 	auto const b = dcdm_reel_directories(other);
 	if (a.size() != b.size()) {
@@ -438,7 +441,7 @@ boost::filesystem::path
 dcdm_canonical_folder(boost::filesystem::path const& folder)
 {
 	/* weakly_canonical() leaves a relative path that does not exist relative; libdcp's does not resolve links */
-	auto const path = boost::filesystem::weakly_canonical(dcp::filesystem::absolute(folder));
+	auto const path = dcp::filesystem::unfix_long_path(boost::filesystem::weakly_canonical(dcp::filesystem::fix_long_path(dcp::filesystem::absolute(folder))));
 	return path.filename().empty() || path.filename() == "." ? path.parent_path() : path;
 }
 
@@ -503,11 +506,11 @@ plan_reel(boost::filesystem::path const& dcdm_reel, boost::filesystem::path cons
 		}
 		for (auto const& candidate: candidates) {
 			if (dcp::filesystem::exists(candidate) && same_file(candidate, from)) {
-				uses.push_back({ what, from, candidate, false });
+				uses.push_back({what, from, candidate, false});
 				return;
 			}
 		}
-		uses.push_back({ what, from, to, true });
+		uses.push_back({what, from, to, true});
 	};
 
 	for (string kind: { "audio", "subtitles", "captions" }) {

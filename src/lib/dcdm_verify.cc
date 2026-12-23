@@ -28,7 +28,7 @@
 #include <dcp/file.h>
 #include <dcp/filesystem.h>
 #include <fmt/format.h>
-#include <libxml++/libxml++.h>
+#include <libcxml/cxml.h>
 #include <nettle/sha2.h>
 #include <boost/algorithm/string.hpp>
 #include <boost/regex.hpp>
@@ -355,13 +355,15 @@ check_text(boost::filesystem::path reel, int reel_number, Problems& problems, in
 			string text;
 			try {
 				text = dcdm_read_file(i.path());
-				xmlpp::DomParser parser;
-				parser.parse_memory(text);
-			} catch (xmlpp::exception& e) {
-				problems.add(fmt::format("{}: not well-formed XML: {}", where, e.what()));
-				continue;
 			} catch (std::exception& e) {
 				problems.add(fmt::format("{}: cannot be read: {}", where, e.what()));
+				continue;
+			}
+			try {
+				cxml::Document doc;
+				doc.read_string(text);
+			} catch (std::exception& e) {
+				problems.add(fmt::format("{}: not well-formed XML: {}", where, e.what()));
 				continue;
 			}
 			boost::regex const font("<LoadFont[^>]*URI=\"([^\"]+)\"");
@@ -476,7 +478,7 @@ files_for_manifest(boost::filesystem::path const& root, boost::filesystem::path 
 }
 
 
-/** Check the files under @param root against the manifest */
+/** Check the files under @param root, a canonical path, against the manifest */
 static
 void
 check_manifest(boost::filesystem::path root, boost::filesystem::path manifest, Problems& problems, int& files)
@@ -485,9 +487,6 @@ check_manifest(boost::filesystem::path root, boost::filesystem::path manifest, P
 		problems.add(fmt::format("manifest {} does not exist", manifest.string()));
 		return;
 	}
-
-	/* The paths in the manifest are relative to this */
-	root = dcdm_canonical_folder(root);
 
 	map<string, std::pair<string, uintmax_t>> listed;
 	vector<string> lines;
@@ -544,6 +543,9 @@ check_manifest(boost::filesystem::path root, boost::filesystem::path manifest, P
 DCDMVerification
 dcdm_verify(boost::filesystem::path dcdm, boost::optional<boost::filesystem::path> manifest)
 {
+	/* Windows does not resolve . and .. in long paths */
+	dcdm = dcdm_canonical_folder(dcdm);
+
 	Problems problems;
 	DCDMVerification result;
 
@@ -618,6 +620,8 @@ dcdm_verify(boost::filesystem::path dcdm, boost::optional<boost::filesystem::pat
 DCDMVerification
 dcdm_verify_auxiliary(boost::filesystem::path auxiliary, boost::optional<boost::filesystem::path> manifest)
 {
+	auxiliary = dcdm_canonical_folder(auxiliary);
+
 	Problems problems;
 	DCDMVerification result;
 
@@ -644,10 +648,11 @@ dcdm_verify_auxiliary(boost::filesystem::path auxiliary, boost::optional<boost::
 				problems.add(fmt::format("AUXILIAR_INFO.txt gives no file in `{}'", boost::trim_copy(line)));
 				continue;
 			}
-			auto const path = boost::filesystem::weakly_canonical(auxiliary / m[1].str());
-			named.insert(path.string());
+			auto const path = auxiliary / m[1].str();
 			++result.files_checked;
-			if (!dcp::filesystem::exists(path)) {
+			if (dcp::filesystem::exists(path)) {
+				named.insert(dcp::filesystem::canonical(path).string());
+			} else {
 				problems.add(fmt::format("AUXILIAR_INFO.txt names {}, which does not exist", m[1].str()));
 			}
 		}
@@ -655,7 +660,7 @@ dcdm_verify_auxiliary(boost::filesystem::path auxiliary, boost::optional<boost::
 
 	for (auto const& i: dcp::filesystem::recursive_directory_iterator(auxiliary)) {
 		if (dcp::filesystem::is_regular_file(i.path()) && i.path().filename() != "AUXILIAR_INFO.txt" && !boost::starts_with(i.path().filename().string(), ".")) {
-			auto const canonical = boost::filesystem::weakly_canonical(i.path()).string();
+			auto const canonical = dcp::filesystem::canonical(i.path()).string();
 			/* A text asset's fonts are named through the file that uses them, not one by one */
 			if (!named.count(canonical) && i.path().extension() != ".ttf" && i.path().extension() != ".otf" && i.path().extension() != ".ttc") {
 				problems.add(fmt::format("{} is not named by AUXILIAR_INFO.txt", i.path().lexically_relative(auxiliary).generic_string()));

@@ -229,7 +229,7 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_job_test)
 	vector<boost::filesystem::path> const expected = { dcdm_canonical_folder(auxiliary), dcdm_canonical_folder(bad), dcdm_canonical_folder(good) };
 	auto const found = dcdm_find(folder);
 	BOOST_CHECK(found == expected);
-	BOOST_CHECK(dcdm_find(good / "") == vector<boost::filesystem::path>{ dcdm_canonical_folder(good) });
+	BOOST_CHECK(dcdm_find(good / "") == vector<boost::filesystem::path>{dcdm_canonical_folder(good)});
 	BOOST_CHECK(!dcdm_can_verify(folder));
 
 	/* A DCP in the same folder is what must be checked */
@@ -238,7 +238,7 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_job_test)
 	dcp::filesystem::remove(good / "ASSETMAP.xml");
 
 	auto verify = [](boost::filesystem::path path) {
-		auto job = make_shared<VerifyDCPJob>(vector<boost::filesystem::path>{ path }, vector<dcp::DecryptedKDM>{}, dcp::VerificationOptions{});
+		auto job = make_shared<VerifyDCPJob>(vector<boost::filesystem::path>{path}, vector<dcp::DecryptedKDM>{}, dcp::VerificationOptions{});
 		JobManager::instance()->add(job);
 		wait_for_jobs();
 		BOOST_REQUIRE(job->dcdm_result());
@@ -499,7 +499,7 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_atmos_in_one_reel_test)
 	film->set_reel_type(ReelType::CUSTOM);
 	auto const atmos_end = atmos->end(film);
 	BOOST_REQUIRE(atmos_end < film->length());
-	film->set_custom_reel_boundaries({ atmos_end });
+	film->set_custom_reel_boundaries({atmos_end});
 	BOOST_REQUIRE_EQUAL(film->reels().size(), 2U);
 
 	auto const dcdm = export_dcdm(film, "dcdm_verify_atmos_out");
