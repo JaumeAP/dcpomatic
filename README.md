@@ -5,7 +5,7 @@ Please see [dcpomatic.com](https://dcpomatic.com/) for details.
 ## This is the Plus
 
 This repository is Carl Hetherington's DCP-o-matic with some improvements that Carl has not added to his own
-repository yet. Each one has been sent to him as a pull request and is waiting for him. When Carl takes one, it
+repository yet. All but the last one have been sent to him as a pull request and is waiting for him. When Carl takes one, it
 stops being an improvement here and is simply part of his code.
 
 - `carl` is Carl's code exactly as it is now, with nothing of ours added.
@@ -74,4 +74,5 @@ KDMs from the command line, and Atmos from another DCP:
 A fix not yet sent to Carl:
 
 21. A file that is examined again while it is already in a film (after adding a KDM, choosing a CPL or when it has
-    changed) keeps its sound, and a still keeps its length.
+    changed) gets its default channel mapping back, and a still its default length, instead of silence and one frame.
+    Changes made by hand to either are lost.
