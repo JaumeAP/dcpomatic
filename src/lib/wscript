@@ -30,6 +30,7 @@ sources = """
           atmos_decoder.cc
           atmos_metadata.cc
           atmos_mxf_decoder.cc
+          atmos_reference_signal.cc
           audio_analyser.cc
           audio_analysis.cc
           audio_buffers.cc
@@ -151,6 +152,7 @@ sources = """
           http_server.cc
           id.cc
           internet.cc
+          certificate_download.cc
           image.cc
           image_content.cc
           image_decoder.cc
