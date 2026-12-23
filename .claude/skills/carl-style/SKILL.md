@@ -44,7 +44,23 @@ It uses `carl.clang-format` and touches only the lines that the branch adds. Nev
 
 ## 5. Pull requests at Carl's
 
-1. Draft while it is being worked on; when finished, mark it ready and say so in a comment.
-1. Never force-push or rebase a branch whose pull request is open: add commits, or merge.
+Take as little of his time as possible.
+
+1. No comment, push, close, reopen or new pull request on `cth103/*` unless it is needed and the user has approved it. Few, short comments.
+1. Draft while it is being worked on; when finished, mark it ready and say so in a comment. He asked for this on #106.
+1. Once it is ready, add no commits unless he asks or there is a real bug. Collect small changes instead of pushing them one by one.
+1. Never force-push or rebase a branch whose pull request is open: add commits, or merge. He may have started reading it.
+1. Do not close a pull request he may be reading. Before closing one, check his comments, his reviews and his branches (next section). If one was closed while he was studying it, reopen it with one short explanation, unless its content is already merged or in another open pull request.
+1. Open no new pull request until he has answered some of the open ones.
 1. Every pull request to `cth103/dcpomatic` ends with the sentence that assigns the copyright (`CLAUDE.md`).
-1. Say only what was really run, and on which line. Few, short comments: every one costs him time.
+1. Say only what was really run, and on which line.
+
+## 6. What he is working on
+
+1. His GitHub mirror has only `main` and the version branches. His working branches are on `https://git.carlh.net/git/dcpomatic.git`.
+1. He sometimes imports a pull request there under its own branch name and edits it before merging (`atmos-reference-carl` for #60, `video-mxf-decoder-ignore` for #65).
+1. That server is slow and drops connections: list with `git ls-remote` in the background, fetch only the branches needed, and never read a failed fetch as "there are no branches". Work that he has not published cannot be seen.
+
+## 7. The Plus
+
+1. A pull request that is open with him belongs in the Plus. When he takes it, it leaves the pending list.
