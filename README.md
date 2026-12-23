@@ -70,3 +70,8 @@ KDMs from the command line, and Atmos from another DCP:
 20. [#96](https://github.com/cth103/dcpomatic/pull/96): the Atmos sound of a DCP added to a film is copied as it is,
     like its picture, sound and text, when the film is set to copy existing assets, neither DCP is encrypted and the
     Atmos is as long as the reel.
+
+A fix not yet sent to Carl:
+
+21. A file that is examined again while it is already in a film (after adding a KDM, choosing a CPL or when it has
+    changed) keeps its sound, and a still keeps its length.
