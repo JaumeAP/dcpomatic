@@ -13,27 +13,29 @@ stops being an improvement here and is simply part of his code.
 
 The improvements, in plain words. All the links are pull requests to Carl.
 
-Subtitles, DKDMs, channels and sign language (some of these have gone to the Pro, as noted):
+Subtitles, DKDMs, Atmos, channels and listening to HI, VI and Atmos:
 
-1. [#61](https://github.com/cth103/dcpomatic/pull/61): stopping DKDMs that another DCP-o-matic program deleted from
-   coming back is no longer here (see also #110); it lives in the Pro.
+1. [#61](https://github.com/cth103/dcpomatic/pull/61): stops DKDMs that another DCP-o-matic program deleted from
+   coming back (now part of [#110](https://github.com/cth103/dcpomatic/pull/110)).
 2. [#62](https://github.com/cth103/dcpomatic/pull/62): adds an empty open subtitle track whenever there are closed
    captions, so that some servers do not show the closed captions on the screen. Its empty text starts 4 seconds
    into the first reel, as Bv2.1 asks.
 3. [#70](https://github.com/cth103/dcpomatic/pull/70): Carl has taken this one (a 7.1 sound file goes to the right
    speakers, including the rear ones, and the project gets 12 channels) in his own way, so the Plus now uses his
    code for it.
-4. [#72](https://github.com/cth103/dcpomatic/pull/72): the warning about 6 and 8 channel files whose layout is not one
-   that cinemas use is no longer here; it lives in the Pro.
-5. [#97](https://github.com/cth103/dcpomatic/pull/97): listening to the HI or VI track on its own from
-   `View -> Audio` is no longer here; it lives in the Pro.
+4. [#72](https://github.com/cth103/dcpomatic/pull/72): warns about 6 and 8 channel files whose layout is not one
+   that cinemas use (now part of [#108](https://github.com/cth103/dcpomatic/pull/108)).
+5. [#97](https://github.com/cth103/dcpomatic/pull/97): `View -> Audio` in the player and the main window lets you
+   listen to the HI or VI track on its own, to check that it is the right one and in sync. Each choice is only
+   enabled when the film really has that track (now part of [#108](https://github.com/cth103/dcpomatic/pull/108)).
+   [#115](https://github.com/cth103/dcpomatic/pull/115) adds the Atmos reference signal to the same menu.
 6. [#99](https://github.com/cth103/dcpomatic/pull/99): a VF that refers to its OV's closed captions no longer writes
    them twice (which made an invalid DCP), and so also gets its own empty open subtitle track.
 
 Sound MXF files added on their own (Carl has taken the first two parts as `AudioMXFContent`):
 
-7. [#75](https://github.com/cth103/dcpomatic/pull/75): mapping only the channels that have sound is no longer here;
-   it lives in the Pro.
+7. [#75](https://github.com/cth103/dcpomatic/pull/75): only the channels that have sound are mapped (now part of
+   [#108](https://github.com/cth103/dcpomatic/pull/108)).
 
 DCDM export and import (a master for archive or grading, nine pull requests):
 
@@ -49,7 +51,7 @@ DCDM export and import (a master for archive or grading, nine pull requests):
     `dcpomatic2_create`) sets up the film to make a DCP of it again: every reel in its place, each sound file on its
     channel, Atmos, closed captions in their track, and the pictures re-encoded.
 
-All nine were put together in [#106](https://github.com/cth103/dcpomatic/pull/106), which is closed. The Plus also has what
+All nine were put together in [#106](https://github.com/cth103/dcpomatic/pull/106), which is open. The Plus also has what
 #106 added to them: corrections to follow the SMPTE standards, an 8 second head leader with sync pops (skipped on import),
 Broadcast Wave sound files, a verifier (`--verify-dcdm`, and the same check in DCP-o-matic Verifier) and an auxiliary folder for other versions of the same picture.
 
@@ -59,3 +61,11 @@ Sign language video (the interpreter video carried on sound channel 15):
     film has channel 15, so a DCP never declares sign language video that it does not carry.
 18. [#101](https://github.com/cth103/dcpomatic/pull/101): a mapped channel 15 gets its SLVS label in the sound file,
     as Bv2.1 asks. It needs the libdcp change [libdcp#18](https://github.com/cth103/libdcp/pull/18).
+
+KDMs from the command line, and Atmos from another DCP:
+
+19. [#111](https://github.com/cth103/dcpomatic/pull/111): `dcpomatic2_kdm_cli` downloads projector and server
+    certificates from their makers, and adds, lists, changes and removes cinemas and screens. The Plus never shows the
+    maker's user name and password in an error.
+20. [#96](https://github.com/cth103/dcpomatic/pull/96): the Atmos sound of a DCP added to a film is copied as it is,
+    like its picture, sound and text, when neither DCP is encrypted.
