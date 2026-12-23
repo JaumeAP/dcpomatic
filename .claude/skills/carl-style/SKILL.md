@@ -1,6 +1,6 @@
 ---
 name: carl-style
-description: Carl Hetherington's code style, layout, signature, copyright and pull request rules for DCP-o-matic and libdcp, with a script that formats only the lines of a branch. MANDATORY before writing or changing any C++ in this repository or its worktrees (Plus, standard, beta), before every commit or push of such code, and before opening, reopening, updating or commenting on a pull request of cth103/dcpomatic or cth103/libdcp.
+description: Carl Hetherington's code style, layout, signature, copyright and pull request rules for DCP-o-matic and libdcp, with a script that formats only the lines of a branch. MANDATORY before writing or changing any C++ in this repository or its worktrees (Plus, standard, beta), before every commit or push of such code, and before opening, closing, reopening, updating or commenting on a pull request of cth103/dcpomatic or cth103/libdcp.
 ---
 
 # Carl's rules
@@ -46,9 +46,9 @@ It uses `carl.clang-format` and touches only the lines that the branch adds. Nev
 
 Take as little of his time as possible.
 
-1. No comment, push, close, reopen or new pull request on `cth103/*` unless it is needed and the user has approved it. Few, short comments.
+1. Nothing that he sees unless it is needed and the user has approved it: no comment, no push to the branch of a pull request open on `cth103/*` (the branches are on the fork), no change of its title or description, no marking it ready, closing or reopening it, and no new pull request there. Few, short comments.
 1. Draft while it is being worked on; when finished, mark it ready and say so in a comment. He asked for this on #106.
-1. Once it is ready, add no commits unless he asks or there is a real bug. Collect small changes instead of pushing them one by one.
+1. Once it is ready, add no commits unless he asks or there is a real bug. Collect small changes instead of pushing them one by one. This comes before the lines of `CLAUDE.md` that send every change to the Plus and to its pull request: the Plus gets it now, the pull request when these rules allow.
 1. Never force-push or rebase a branch whose pull request is open: add commits, or merge. He may have started reading it.
 1. Do not close a pull request he may be reading. Before closing one, check his comments, his reviews and his branches (next section). If one was closed while he was studying it, reopen it with one short explanation, unless its content is already merged or in another open pull request.
 1. Open no new pull request until he has answered some of the open ones.
