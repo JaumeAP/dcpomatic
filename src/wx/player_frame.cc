@@ -634,6 +634,11 @@ PlayerFrame::examine_content()
 	auto dcp = dynamic_pointer_cast<DCPContent>(_playlist.front().first);
 	DCPOMATIC_ASSERT(dcp);
 	dcp->examine({}, true);
+	if (_film) {
+		/* The audio mapping is lost in the examination, and the player must be told when it is back */
+		ContentChangeSignaller cc(dcp.get(), AudioContentProperty::STREAMS);
+		dcp->prepare_for_add_to_film(_film);
+	}
 
 	/* Examining content re-creates the TextContent objects, so we must re-enable them */
 	for (auto i: dcp->text) {
