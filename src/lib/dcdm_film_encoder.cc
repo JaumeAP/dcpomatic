@@ -21,6 +21,7 @@
 
 #include "audio_buffers.h"
 #include "cross.h"
+#include "dcdm_auxiliary.h"
 #include "dcdm_film_encoder.h"
 #include "dcdm_j2k_writer.h"
 #include "dcdm_leader.h"
@@ -126,20 +127,6 @@ check_film(shared_ptr<const Film> film)
 	}
 
 	return film;
-}
-
-
-/** Write a text file through dcp::File (Unicode-safe paths, checked writes) */
-static
-void
-write_file(boost::filesystem::path const& path, string const& text)
-{
-	dcp::File file(path, "wb");
-	if (!file) {
-		throw FileError("Could not open file for writing", path);
-	}
-	file.checked_write(text.data(), text.size());
-	file.close();
 }
 
 
@@ -324,35 +311,49 @@ DCDMFilmEncoder::reel_directory(int reel) const
 void
 DCDMFilmEncoder::go()
 {
+	auto const incomplete = _output / "DCDM_INCOMPLETE.txt";
+
 	/* Another export to the same folder may have run since we were made.  Our own Atmos may be there already */
-	if (dcp::filesystem::exists(reel_directory(0) / "audio") || dcp::filesystem::exists(_output / "DCDM_INCOMPLETE.txt")) {
+	if (dcp::filesystem::exists(_output / "DCDM_INFO.txt") || dcp::filesystem::exists(incomplete)) {
 		throw std::runtime_error(fmt::format(_("The DCDM output folder {} is not empty."), _output.string()));
 	}
 
+	/* The folder is marked until the export is whole, in case the program stops */
+	dcp::filesystem::create_directories(_output);
+	mark_incomplete(_("the export was stopped"));
+
 	try {
 		do_go();
+		dcp::filesystem::remove(incomplete);
 	} catch (std::exception& e) {
+		stop_atmos();
 		mark_incomplete(e.what());
 		throw;
 	} catch (...) {
-		/* e.g. boost::thread_interrupted when the job is cancelled */
-		mark_incomplete(_("the export was stopped"));
+		/* e.g. boost::thread_interrupted when the job is cancelled: the mark is there already */
+		stop_atmos();
 		throw;
 	}
 }
 
 
-/** Leave the output folder clearly marked as incomplete, with what could be closed properly closed */
+/** Stop the Atmos of an export that failed, closing its file properly if that can be done */
 void
-DCDMFilmEncoder::mark_incomplete(string why)
+DCDMFilmEncoder::stop_atmos()
 {
 	_atmos_connection.disconnect();
 	try {
 		finish_atmos();
 	} catch (...) {}
+}
 
+
+/** Leave the output folder clearly marked as incomplete */
+void
+DCDMFilmEncoder::mark_incomplete(string why)
+{
 	try {
-		write_file(
+		dcdm_write_file(
 			_output / "DCDM_INCOMPLETE.txt",
 			fmt::format(
 				"This DCDM export did not finish: {}\n"
@@ -788,7 +789,7 @@ DCDMFilmEncoder::write_text()
 			/* This writes the fonts and subtitle images alongside the XML */
 			i.second->write(dir / name);
 		} else {
-			write_file(dir / name, i.second->xml_as_string());
+			dcdm_write_file(dir / name, i.second->xml_as_string());
 			for (auto const& font: i.second->font_data()) {
 				font.second.write(dir / (safe_name(font.first) + ".ttf"));
 			}
@@ -938,5 +939,5 @@ DCDMFilmEncoder::write_info() const
 		line("SMPTE ST 429-18  D-Cinema Packaging - Immersive Audio Track File");
 	}
 
-	write_file(_output / "DCDM_INFO.txt", f);
+	dcdm_write_file(_output / "DCDM_INFO.txt", f);
 }

@@ -299,6 +299,9 @@ BOOST_AUTO_TEST_CASE(dcdm_add_version_paths_test)
 	dcp::filesystem::remove_all(auxiliary);
 	spit(version / "DCDM_INFO.txt", slurp(version / "DCDM_INFO.txt") + "  Track: 01_Catal_.xml = Català\n");
 
+	/* A manifest in the DCDM is not one of its pictures */
+	dcdm_write_manifest(base, base / "manifest.txt");
+
 	/* A trailing slash, an absolute path and a relative one */
 	dcdm_add_version(base.string() + "/", dcp::filesystem::absolute(version), auxiliary, "quiet");
 
@@ -327,6 +330,19 @@ BOOST_AUTO_TEST_CASE(dcdm_add_version_failure_keeps_version_test)
 	/* The DCDM itself, and folders that would be deleted with the version */
 	BOOST_CHECK_THROW(dcdm_add_version(base, base, auxiliary, "same"), std::runtime_error);
 	BOOST_CHECK_THROW(dcdm_add_version(base, version, version / "auxiliary", "inside"), std::runtime_error);
+	/* The DCDM by another name */
+	auto const link = fs::path("build/test/dcdm_failure_base_link");
+	fs::remove(link);
+	fs::create_directory_symlink(fs::absolute(base), link);
+	BOOST_CHECK_THROW(dcdm_add_version(base, link, auxiliary, "link"), std::runtime_error);
+	fs::remove(link);
+	auto const other_case = fs::path("build/test/DCDM_Failure_Base");
+	if (fs::exists(other_case)) {
+		BOOST_CHECK_THROW(dcdm_add_version(base, other_case, auxiliary, "case"), std::runtime_error);
+	}
+	/* Auxiliary folders whose files would be in the DCDM */
+	BOOST_CHECK_THROW(dcdm_add_version(base, version, base.parent_path(), "parent"), std::runtime_error);
+	BOOST_CHECK_THROW(dcdm_add_version(base, version, base / "auxiliary", "in_dcdm"), std::runtime_error);
 	BOOST_CHECK_THROW(dcdm_add_version(base, version, auxiliary, "two\nlines"), std::runtime_error);
 
 	/* A picture of the DCDM that cannot be read is not the same as the version's */
@@ -336,7 +352,7 @@ BOOST_AUTO_TEST_CASE(dcdm_add_version_failure_keeps_version_test)
 	fs::permissions(picture, fs::owner_read | fs::owner_write);
 
 	/* The index cannot be written: a folder is in the way of its temporary file */
-	dcp::filesystem::create_directories(auxiliary / "AUXILIAR_INFO.txt.tmp");
+	dcp::filesystem::create_directories(auxiliary / "AUXILIAR_INFO.txt.tmp" / "in_the_way");
 	BOOST_CHECK_THROW(dcdm_add_version(base, version, auxiliary, "quiet"), std::exception);
 
 	BOOST_CHECK(dcp::filesystem::exists(base / "audio" / "C.wav"));

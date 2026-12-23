@@ -70,6 +70,12 @@ DCDMInfo dcdm_read_info(boost::filesystem::path dcdm);
 /** @return the reel folders of a DCDM in order: reel_NN, or the DCDM folder itself for a single reel */
 std::vector<boost::filesystem::path> dcdm_reel_directories(boost::filesystem::path dcdm);
 
+/** @return true if @param path has the name of a DCDM picture: a JPEG 2000 codestream or a DPX file, not hidden */
+bool dcdm_is_picture(boost::filesystem::path path);
+
+/** Write a whole file, checking every write.  @throw FileError */
+void dcdm_write_file(boost::filesystem::path path, std::string const& contents);
+
 /** @return where the samples of a WAV file start (after the RIFF header and each chunk before the data chunk, fmt and
  *  bext for the files DCP-o-matic writes), or none if @param path has no data chunk.  Files from before DCP-o-matic wrote the
  *  bext chunk have the samples at 44.
@@ -95,6 +101,7 @@ bool dcdm_same_text(boost::filesystem::path a, boost::filesystem::path b);
  *  entry.  @param version is removed.
  *  @throw std::runtime_error if the version's pictures, frame rate, head leader or reels are not the DCDM's, the name
  *  is already used or a file cannot be written; the version and the index are not changed then.
+ *  It also throws if the version was added but its folder could not be deleted, and says so.
  */
 void dcdm_add_version(boost::filesystem::path dcdm, boost::filesystem::path version, boost::filesystem::path auxiliary, std::string name);
 

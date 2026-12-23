@@ -20,6 +20,7 @@
 
 
 #include "dcdm_auxiliary.h"
+#include "exceptions.h"
 #include <dcp/atmos_asset.h>
 #include <dcp/atmos_asset_reader.h>
 #include <dcp/atmos_frame.h>
@@ -33,7 +34,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <set>
 #include <stdexcept>
 
 
@@ -159,6 +159,25 @@ dcdm_reel_directories(fs::path dcdm)
 		reels.push_back(dcdm);
 	}
 	return reels;
+}
+
+
+bool
+dcdm_is_picture(fs::path path)
+{
+	return (path.extension() == ".j2c" || path.extension() == ".dpx") && !boost::starts_with(path.filename().string(), ".");
+}
+
+
+void
+dcdm_write_file(fs::path path, string const& contents)
+{
+	dcp::File file(path, "wb");
+	if (!file) {
+		throw FileError("Could not open file for writing", path);
+	}
+	file.checked_write(contents.data(), contents.size());
+	file.close();
 }
 
 
@@ -304,23 +323,15 @@ dcdm_same_text(fs::path a, fs::path b)
 }
 
 
-/** Picture files of a reel (relative to it): everything that is not sound, Atmos or text */
+/** Picture files of a reel, relative to it */
 static
 vector<fs::path>
 picture_files(fs::path reel)
 {
-	static std::set<string> const other = { "audio", "subtitles", "captions", "atmos.mxf", "DCDM_INFO.txt", "DCDM_INCOMPLETE.txt" };
 	vector<fs::path> out;
-	for (auto i = fs::recursive_directory_iterator(reel); i != fs::recursive_directory_iterator(); ++i) {
-		auto const relative = i->path().lexically_relative(reel);
-		if (other.count(relative.begin()->string())) {
-			if (fs::is_directory(i->path())) {
-				i.disable_recursion_pending();
-			}
-			continue;
-		}
-		if (fs::is_regular_file(i->path()) && !boost::starts_with(i->path().filename().string(), ".")) {
-			out.push_back(relative);
+	for (auto const& i: dcp::filesystem::recursive_directory_iterator(reel)) {
+		if (dcp::filesystem::is_regular_file(i.path()) && dcdm_is_picture(i.path())) {
+			out.push_back(i.path().lexically_relative(reel));
 		}
 	}
 	std::sort(out.begin(), out.end());
@@ -402,12 +413,23 @@ canonical_folder(fs::path const& folder)
 }
 
 
-/** @return true if @param path is @param folder or something inside it; both must be canonical */
+/** @return true if @param path, which need not exist, is @param folder or something inside it.  This asks the disk
+ *  and does not compare names, as one folder can have several (Film and film on most Macs).
+ */
 static
 bool
-is_within(fs::path const& path, fs::path const& folder)
+is_within(fs::path path, fs::path const& folder)
 {
-	return std::mismatch(folder.begin(), folder.end(), path.begin(), path.end()).first == folder.end();
+	while (true) {
+		if (dcp::filesystem::exists(path) && fs::equivalent(path, folder)) {
+			return true;
+		}
+		auto const parent = path.parent_path();
+		if (parent.empty() || parent == path) {
+			return false;
+		}
+		path = parent;
+	}
 }
 
 
@@ -489,20 +511,17 @@ write_index(fs::path const& auxiliary, string const& text)
 {
 	auto const info = auxiliary / auxiliary_info_file;
 	auto const temporary = auxiliary / (auxiliary_info_file + ".tmp");
-	{
-		dcp::File file(temporary, "wb");
-		if (!file) {
-			throw std::runtime_error(fmt::format("Could not open {}", temporary.string()));
-		}
-		file.checked_write(text.data(), text.size());
-		file.close();
-	}
+	/* One that was left behind is read-only */
+	boost::system::error_code ec;
+	dcp::filesystem::remove(temporary, ec);
+	dcdm_write_file(temporary, text);
+	make_read_only(temporary);
 	if (dcp::filesystem::exists(info)) {
 		/* Windows does not replace a read-only file */
 		fs::permissions(info, fs::owner_read | fs::owner_write | fs::group_read | fs::others_read);
 	}
+	/* Nothing may fail after this: the new index is in place */
 	dcp::filesystem::rename(temporary, info);
-	make_read_only(info);
 }
 
 
@@ -550,6 +569,10 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 	dcdm = canonical_folder(dcdm);
 	version = canonical_folder(version);
 	auxiliary = canonical_folder(auxiliary);
+	auto const root = auxiliary / dcdm.filename();
+	if (is_within(root, dcdm)) {
+		throw std::runtime_error("The auxiliary folder must not be the DCDM, inside it or the folder that holds it");
+	}
 	/* The version is deleted at the end */
 	if (is_within(dcdm, version) || is_within(auxiliary, version)) {
 		throw std::runtime_error("The version's folder must not be, or hold, the DCDM or the auxiliary folder");
@@ -596,7 +619,6 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 	vector<Use> to_store;
 	for (size_t reel = 0; reel < dcdm_reels.size(); ++reel) {
 		auto const reel_name = fmt::format("reel_{:02d}", reel + 1);
-		auto const root = auxiliary / dcdm.filename();
 		text += fmt::format("  {}:\n", reel_name);
 		for (auto const& use: plan_reel(dcdm_reels[reel], version_reels[reel], several_reels ? root / reel_name : root, name)) {
 			auto relative = use.to.lexically_relative(auxiliary);
@@ -632,11 +654,15 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 		throw;
 	}
 
-	for (auto const& i: dcp::filesystem::recursive_directory_iterator(version)) {
-		/* A picture that is a hard link shares its permissions with the DCDM's, which must stay as they are */
-		if (dcp::filesystem::is_regular_file(i.path()) && dcp::filesystem::hard_link_count(i.path()) == 1) {
-			fs::permissions(i.path(), fs::owner_read | fs::owner_write);
+	try {
+		for (auto const& i: dcp::filesystem::recursive_directory_iterator(version)) {
+			/* A picture that is a hard link shares its permissions with the DCDM's, which must stay as they are */
+			if (dcp::filesystem::is_regular_file(i.path()) && dcp::filesystem::hard_link_count(i.path()) == 1) {
+				fs::permissions(i.path(), fs::owner_read | fs::owner_write);
+			}
 		}
+		dcp::filesystem::remove_all(version);
+	} catch (std::exception& e) {
+		throw std::runtime_error(fmt::format("Version {} was added, but {} could not be deleted: {}", name, version.string(), e.what()));
 	}
-	dcp::filesystem::remove_all(version);
 }

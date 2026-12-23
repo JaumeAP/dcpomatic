@@ -25,7 +25,6 @@
 #include "dcdm_verify.h"
 #include "wav_writer.h"
 #include <dcp/atmos_asset.h>
-#include <dcp/file.h>
 #include <dcp/filesystem.h>
 #include <fmt/format.h>
 #include <libxml++/libxml++.h>
@@ -237,10 +236,9 @@ check_pictures(fs::path reel, int reel_number, DCDMInfo const& info, Problems& p
 		}
 
 		/* A reel's DPX pictures are beside its other files */
-		auto const extension = info.j2k ? ".j2c" : ".dpx";
 		std::set<string> names;
 		for (auto const& i: fs::directory_iterator(sequence)) {
-			if (fs::is_regular_file(i.path()) && i.path().extension() == extension && !boost::starts_with(i.path().filename().string(), ".")) {
+			if (fs::is_regular_file(i.path()) && dcdm_is_picture(i.path())) {
 				names.insert(i.path().filename().string());
 			}
 		}
@@ -384,12 +382,12 @@ struct Hash
 {
 	string digest;
 	uintmax_t size = 0;
+	/** Why the file could not be read, or empty */
+	string error;
 };
 
 
-/** SHA-256 of every file, once for each set of hard links (not on Windows, whose stat() does not identify a file).
- *  @throw std::runtime_error if a file cannot be read.
- */
+/** SHA-256 of every file, once for each set of hard links (not on Windows, whose stat() does not identify a file) */
 static
 map<fs::path, Hash>
 hash_files(vector<fs::path> const& paths)
@@ -428,15 +426,20 @@ hash_files(vector<fs::path> const& paths)
 			vector<uint8_t> buffer(1 << 22);
 			Hash h;
 			if (!in) {
-				throw std::runtime_error(fmt::format("Could not open {}", path.string()));
+				h.error = "cannot be opened";
 			}
 			while (in) {
 				in.read(reinterpret_cast<char*>(buffer.data()), buffer.size());
 				if (in.bad()) {
-					throw std::runtime_error(fmt::format("Could not read {}", path.string()));
+					h.error = "cannot be read";
+					break;
 				}
 				sha256_update(&ctx, static_cast<size_t>(in.gcount()), buffer.data());
 				h.size += static_cast<uintmax_t>(in.gcount());
+			}
+			/* Some libraries take a read error for the end of the file */
+			if (h.error.empty() && h.size != dcp::filesystem::file_size(path)) {
+				h.error = "cannot be read to its end";
 			}
 			uint8_t sum[SHA256_DIGEST_SIZE];
 			sha256_digest(&ctx, SHA256_DIGEST_SIZE, sum);
@@ -526,7 +529,9 @@ check_manifest(fs::path root, fs::path manifest, Problems& problems, int& files)
 	for (auto const& i: hash_files(paths)) {
 		auto const& want = listed[relative[i.first]];
 		++files;
-		if (i.second.size != want.second) {
+		if (!i.second.error.empty()) {
+			problems.add(fmt::format("{} {}", relative[i.first], i.second.error));
+		} else if (i.second.size != want.second) {
 			problems.add(fmt::format("{} is {} bytes, the manifest says {}", relative[i.first], i.second.size, want.second));
 		} else if (i.second.digest != want.first) {
 			problems.add(fmt::format("{} has another SHA-256 than the manifest's", relative[i.first]));
@@ -547,6 +552,10 @@ dcdm_verify(fs::path dcdm, boost::optional<fs::path> manifest)
 	} catch (std::exception& e) {
 		result.problems.push_back(e.what());
 		return result;
+	}
+
+	if (dcp::filesystem::exists(dcdm / "DCDM_INCOMPLETE.txt")) {
+		problems.add("DCDM_INCOMPLETE.txt says that the export did not finish");
 	}
 
 	auto const reels = dcdm_reel_directories(dcdm);
@@ -655,15 +664,15 @@ dcdm_write_manifest(fs::path root, fs::path manifest)
 	auto const hashes = hash_files(files_for_manifest(root, manifest));
 	map<string, string> lines;
 	for (auto const& i: hashes) {
+		if (!i.second.error.empty()) {
+			throw std::runtime_error(fmt::format("{} {}", i.first.string(), i.second.error));
+		}
 		lines[i.first.lexically_relative(root).generic_string()] = fmt::format("{}  {}  {}\n", i.second.digest, i.second.size, i.first.lexically_relative(root).generic_string());
 	}
 
-	dcp::File out(manifest, "wb");
-	if (!out) {
-		throw std::runtime_error(fmt::format("Could not open {}", manifest.string()));
-	}
+	string text;
 	for (auto const& line: lines) {
-		out.checked_write(line.second.data(), line.second.size());
+		text += line.second;
 	}
-	out.close();
+	dcdm_write_file(manifest, text);
 }

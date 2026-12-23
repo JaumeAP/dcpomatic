@@ -27,6 +27,7 @@
 #include "dcdm_import.h"
 #include "dcdm_leader.h"
 #include "dcp_text_track.h"
+#include "dcpomatic_log.h"
 #include "examine_content_job.h"
 #include "film.h"
 #include "image_content.h"
@@ -318,7 +319,7 @@ DCDMImport::set_up(shared_ptr<Film> film) const
 
 		for (auto const& sound: reel.sound) {
 			if (!sound.content->audio) {
-				/* Not really a sound file */
+				LOG_WARNING("{} has no sound: its channel will be silent", sound.content->path(0).string());
 				continue;
 			}
 			sound.content->set_trim_start(leader);

@@ -109,6 +109,7 @@ public:
 private:
 	void do_go();
 	void mark_incomplete(std::string why);
+	void stop_atmos();
 	boost::filesystem::path reel_directory(int reel) const;
 	boost::filesystem::path picture_directory(boost::filesystem::path reel_directory) const;
 	void atmos(std::shared_ptr<const dcp::AtmosFrame> frame, dcpomatic::DCPTime time, AtmosMetadata metadata);

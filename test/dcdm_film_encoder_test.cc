@@ -539,7 +539,14 @@ BOOST_AUTO_TEST_CASE(dcdm_two_exports_to_one_folder_test)
 	auto const out = boost::filesystem::path("build/test/dcdm_two_exports_to_one_folder_test_out");
 	dcp::filesystem::remove_all(out);
 
-	DCDMFilmEncoder first(film, std::weak_ptr<Job>(), out);
+	/* The other film has two reels, so its files have other names */
+	auto reels = new_test_film("dcdm_two_exports_to_one_folder_test_reels");
+	dpx_content(reels, "build/test/dcdm_two_exports_to_one_folder_test_src")->set_position(reels, dcpomatic::DCPTime());
+	reels->set_reel_type(ReelType::CUSTOM);
+	reels->set_custom_reel_boundaries({ dcpomatic::DCPTime::from_frames(1, 24) });
+	BOOST_REQUIRE_EQUAL(reels->reels().size(), 2U);
+
+	DCDMFilmEncoder first(reels, std::weak_ptr<Job>(), out);
 	DCDMFilmEncoder second(film, std::weak_ptr<Job>(), out);
 	first.go();
 	BOOST_CHECK_THROW(second.go(), std::runtime_error);
@@ -570,9 +577,11 @@ struct SimpleText
 	string text;
 	int64_t in_ms;
 	int64_t out_ms;
+	/** Position, alignment and font */
+	string style;
 
 	bool operator==(SimpleText const& other) const {
-		return text == other.text && in_ms == other.in_ms && out_ms == other.out_ms;
+		return text == other.text && in_ms == other.in_ms && out_ms == other.out_ms && style == other.style;
 	}
 
 	bool operator!=(SimpleText const& other) const {
@@ -585,7 +594,7 @@ static
 std::ostream&
 operator<<(std::ostream& s, SimpleText const& t)
 {
-	return s << "\"" << t.text << "\" " << t.in_ms << "-" << t.out_ms;
+	return s << "\"" << t.text << "\" " << t.in_ms << "-" << t.out_ms << " " << t.style;
 }
 
 
@@ -598,7 +607,8 @@ simple_texts(shared_ptr<const dcp::TextAsset> asset)
 		auto s = std::dynamic_pointer_cast<const dcp::TextString>(t);
 		/* Skip the blank texts that DCP-o-matic puts in a DCP's otherwise-empty subtitle assets */
 		if (s && s->text().find_first_not_of(" \t") != string::npos) {
-			out.push_back({ s->text(), static_cast<int64_t>(llrint(s->in().as_seconds() * 1000)), static_cast<int64_t>(llrint(s->out().as_seconds() * 1000)) });
+			out.push_back({ s->text(), static_cast<int64_t>(llrint(s->in().as_seconds() * 1000)), static_cast<int64_t>(llrint(s->out().as_seconds() * 1000)),
+				fmt::format("{:.4f} {} {:.4f} {} {} {}", s->h_position(), static_cast<int>(s->h_align()), s->v_position(), static_cast<int>(s->v_align()), s->font().get_value_or(""), s->size()) });
 		}
 	}
 	return out;
