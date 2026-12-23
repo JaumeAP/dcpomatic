@@ -113,6 +113,8 @@ private:
 	boost::filesystem::path reel_directory(int reel) const;
 	boost::filesystem::path picture_directory(boost::filesystem::path reel_directory) const;
 	void atmos(std::shared_ptr<const dcp::AtmosFrame> frame, dcpomatic::DCPTime time, AtmosMetadata metadata);
+	void start_atmos();
+	void write_atmos(std::shared_ptr<const dcp::AtmosFrame> frame, dcpomatic::DCPTime time, AtmosMetadata metadata);
 	void finish_atmos();
 
 	friend struct dcdm_atmos_after_finish_is_ignored_test;
@@ -132,6 +134,15 @@ private:
 	/** Protects the Atmos state, which is written from the player's thread */
 	boost::mutex _atmos_mutex;
 	std::vector<dcpomatic::DCPTimePeriod> _reel_periods;
+	struct EarlyAtmos
+	{
+		std::shared_ptr<const dcp::AtmosFrame> frame;
+		dcpomatic::DCPTime time;
+		AtmosMetadata metadata;
+	};
+	/** Atmos that came before go() */
+	std::vector<EarlyAtmos> _early_atmos;
+	bool _atmos_started = false;
 	int _atmos_reel = -1;
 	/** Numbers (from 1) of the reels that have an atmos.mxf */
 	std::set<int> _atmos_reels_written;

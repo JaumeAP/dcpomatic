@@ -22,7 +22,6 @@
 #include "dcdm_auxiliary.h"
 #include "dcdm_cli.h"
 #include "dcdm_verify.h"
-#include <dcp/filesystem.h>
 #include <fmt/format.h>
 #include <stdexcept>
 
@@ -87,8 +86,7 @@ DCDMCLI::wanted() const
 optional<string>
 DCDMCLI::verify(function<void (string)> out) const
 {
-	auto const result = dcp::filesystem::exists(*_verify / "AUXILIAR_INFO.txt") ?
-		dcdm_verify_auxiliary(*_verify, _manifest) : dcdm_verify(*_verify, _manifest);
+	auto const result = dcdm_verify_folder(*_verify, _manifest);
 	for (auto const& problem: result.problems) {
 		out(fmt::format("{}\n", problem));
 	}

@@ -51,7 +51,7 @@ DCDM export and import (a master for archive or grading, nine pull requests):
 
 All nine were put together in [#106](https://github.com/cth103/dcpomatic/pull/106), which is closed. The Plus also has what
 #106 added to them: corrections to follow the SMPTE standards, an 8 second head leader with sync pops (skipped on import),
-Broadcast Wave sound files, a verifier (`--verify-dcdm`) and an auxiliary folder for other versions of the same picture.
+Broadcast Wave sound files, a verifier (`--verify-dcdm`, and the same check in DCP-o-matic Verifier) and an auxiliary folder for other versions of the same picture.
 
 Sign language video (the interpreter video carried on sound channel 15):
 

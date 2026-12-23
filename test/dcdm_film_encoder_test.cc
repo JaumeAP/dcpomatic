@@ -546,10 +546,16 @@ BOOST_AUTO_TEST_CASE(dcdm_two_exports_to_one_folder_test)
 	reels->set_custom_reel_boundaries({ dcpomatic::DCPTime::from_frames(1, 24) });
 	BOOST_REQUIRE_EQUAL(reels->reels().size(), 2U);
 
+	/* Atmos arrives as soon as an encoder is made, but must not be written to the other's folder */
+	auto atmos = content_factory("test/data/atmos_0.mxf")[0];
+	film->examine_and_add_content({atmos});
+	BOOST_REQUIRE(!wait_for_jobs());
+
 	DCDMFilmEncoder first(reels, std::weak_ptr<Job>(), out);
 	DCDMFilmEncoder second(film, std::weak_ptr<Job>(), out);
 	first.go();
 	BOOST_CHECK_THROW(second.go(), std::runtime_error);
+	BOOST_CHECK(!dcp::filesystem::exists(out / "atmos.mxf"));
 	BOOST_CHECK(dcp::filesystem::exists(out / "DCDM_INFO.txt"));
 	BOOST_CHECK(!dcp::filesystem::exists(out / "DCDM_INCOMPLETE.txt"));
 
@@ -1078,15 +1084,18 @@ BOOST_AUTO_TEST_CASE(dcdm_subtitle_across_reels_test)
 BOOST_AUTO_TEST_CASE(dcdm_failed_export_marked_incomplete_test)
 {
 	auto film = new_test_film("dcdm_failed_export_marked_incomplete_test");
-	dpx_content(film, make_dpx_sequence("build/test/dcdm_failed_export_marked_incomplete_test_src", 2));
+	auto const source = boost::filesystem::path("build/test/dcdm_failed_export_marked_incomplete_test_src");
+	dpx_content(film, make_dpx_sequence(source, 2));
 
 	auto const out = boost::filesystem::path("build/test/dcdm_failed_export_marked_incomplete_test_out");
 	dcp::filesystem::remove_all(out);
 
 	auto job = make_shared<TranscodeJob>(film, TranscodeJob::ChangedBehaviour::IGNORE);
+	/* The content cannot be decoded, which stops the export after the leader */
+	for (auto const& i: boost::filesystem::directory_iterator(source)) {
+		std::ofstream(i.path().string(), std::ios::binary | std::ios::trunc) << "not a picture";
+	}
 	auto encoder = make_shared<DCDMFilmEncoder>(film, job, out, DCDMPictureFormat::DPX);
-	/* Put a directory where frame 5 should go so that writing it fails */
-	dcp::filesystem::create_directories(out / "frame_00000005.dpx");
 	BOOST_CHECK_THROW(encoder->go(), std::exception);
 	encoder.reset();
 
@@ -1108,7 +1117,7 @@ BOOST_AUTO_TEST_CASE(dcdm_failed_export_marked_incomplete_test)
 		static_cast<void>(make_shared<DCDMFilmEncoder>(film, job2, out));
 		BOOST_CHECK_MESSAGE(false, "no exception thrown");
 	} catch (std::runtime_error& e) {
-		BOOST_CHECK_MESSAGE(string(e.what()).find("incomplete DCDM export") != string::npos, e.what());
+		BOOST_CHECK_MESSAGE(string(e.what()).find("DCDM_INCOMPLETE.txt") != string::npos, e.what());
 	}
 
 	dcp::filesystem::remove_all(out);

@@ -476,7 +476,8 @@ CreateCLI::make_film(function<void (string)> error) const
 		if (_container_ratio) {
 			film->set_container(*_container_ratio);
 		}
-		if (_standard) {
+		/* Atmos needs SMPTE */
+		if (_standard && !film->contains_atmos_content()) {
 			film->set_interop(*_standard == dcp::Standard::INTEROP);
 		}
 		if (_twod) {

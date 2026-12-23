@@ -35,6 +35,7 @@
 #include <boost/thread.hpp>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <future>
 #include <map>
@@ -65,6 +66,9 @@ public:
 		std::sort(_all.begin(), _all.end());
 		return _all;
 	}
+
+	/** Set to make the checks end early, when nobody wants their result */
+	std::atomic<bool> stop{false};
 
 private:
 	std::mutex _mutex;
@@ -261,7 +265,7 @@ check_pictures(fs::path reel, int reel_number, DCDMInfo const& info, Problems& p
 		auto const tasks = std::max(1U, boost::thread::hardware_concurrency());
 		for (unsigned t = 0; t < tasks; ++t) {
 			jobs.push_back(std::async(std::launch::async, [=, &problems, &info]() {
-				for (int i = static_cast<int>(t); i < total; i += static_cast<int>(tasks)) {
+				for (int i = static_cast<int>(t); i < total && !problems.stop; i += static_cast<int>(tasks)) {
 					auto const file = sequence / name(i);
 					if (!dcp::filesystem::exists(file)) {
 						continue;
@@ -592,8 +596,17 @@ dcdm_verify(fs::path dcdm, boost::optional<fs::path> manifest)
 	if (info.atmos && info.atmos_reels.empty() && !any_atmos) {
 		problems.add("no reel has atmos.mxf, though DCDM_INFO.txt says there is Atmos");
 	}
-	for (auto& job: jobs) {
-		job.get();
+	try {
+		for (auto& job: jobs) {
+			while (job.wait_for(std::chrono::milliseconds(100)) != std::future_status::ready) {
+				boost::this_thread::interruption_point();
+			}
+			job.get();
+		}
+	} catch (boost::thread_interrupted&) {
+		/* A Job was cancelled, and its thread must end soon */
+		problems.stop = true;
+		throw;
 	}
 
 	if (manifest) {
@@ -655,6 +668,72 @@ dcdm_verify_auxiliary(fs::path auxiliary, boost::optional<fs::path> manifest)
 
 	result.problems = problems.take();
 	return result;
+}
+
+
+bool
+dcdm_can_verify(fs::path folder)
+{
+	for (string file: { "DCDM_INFO.txt", "DCDM_INCOMPLETE.txt", "AUXILIAR_INFO.txt" }) {
+		if (dcp::filesystem::exists(folder / file)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+
+vector<fs::path>
+dcdm_find(fs::path folder)
+{
+	folder = dcdm_canonical_folder(folder);
+	if (dcdm_can_verify(folder)) {
+		return { folder };
+	}
+
+	vector<fs::path> found;
+	if (dcp::filesystem::is_directory(folder)) {
+		for (auto const& i: dcp::filesystem::directory_iterator(folder)) {
+			try {
+				for (auto const& inside: dcdm_find(i.path())) {
+					found.push_back(inside);
+				}
+			} catch (fs::filesystem_error&) {
+				/* A folder that we may not read */
+			}
+		}
+	}
+	std::sort(found.begin(), found.end());
+	return found;
+}
+
+
+DCDMVerification
+dcdm_verify_folder(fs::path folder, boost::optional<fs::path> manifest)
+{
+	return dcp::filesystem::exists(folder / "AUXILIAR_INFO.txt") ? dcdm_verify_auxiliary(folder, manifest) : dcdm_verify(folder, manifest);
+}
+
+
+void
+dcdm_verify_report(vector<std::pair<fs::path, DCDMVerification>> const& results, dcp::Formatter& formatter)
+{
+	auto document = formatter.document();
+	auto body = formatter.body();
+
+	formatter.heading("DCDM verification report");
+	for (auto const& result: results) {
+		formatter.subheading(formatter.process_string()(result.first.filename().string()));
+		auto list = formatter.unordered_list();
+		formatter.list_item(fmt::format("Files checked: {}", result.second.files_checked));
+		if (result.second.ok()) {
+			formatter.list_item("No errors found.", string("ok"));
+		}
+		for (auto const& problem: result.second.problems) {
+			formatter.list_item(formatter.process_string()(problem), string("error"));
+		}
+	}
+	formatter.finish();
 }
 
 

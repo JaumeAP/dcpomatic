@@ -36,10 +36,12 @@
 #include "lib/image.h"
 #include "lib/job_manager.h"
 #include "lib/transcode_job.h"
+#include "lib/verify_dcp_job.h"
 #include "lib/video_content.h"
 #include "lib/wav_writer.h"
 #include "test.h"
 #include <dcp/filesystem.h>
+#include <dcp/text_formatter.h>
 #include <fmt/format.h>
 #include <boost/algorithm/string.hpp>
 #include <boost/test/unit_test.hpp>
@@ -184,6 +186,55 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_good_dcdm_test)
 
 	dcp::filesystem::remove_all(dcdm);
 	dcp::filesystem::remove(manifest);
+}
+
+
+/** The job that DCP-o-matic Verifier runs checks DCDMs and auxiliary folders too, and finds them in a folder */
+BOOST_AUTO_TEST_CASE(dcdm_verify_job_test)
+{
+	auto const folder = fs::path("build/test/dcdm_verify_job");
+	dcp::filesystem::remove_all(folder);
+	dcp::filesystem::create_directories(folder);
+	auto const good = export_dcdm(make_film("dcdm_verify_job_film", 0x40, 0), "dcdm_verify_job/good");
+	auto const bad = export_dcdm(make_film("dcdm_verify_job_bad_film", 0x40, 0), "dcdm_verify_job/bad");
+	auto const version = export_dcdm(make_film("dcdm_verify_job_version_film", 0x40, -6), "dcdm_verify_job/version");
+	auto const auxiliary = folder / "auxiliary";
+	dcdm_add_version(good, version, auxiliary, "quiet");
+	dcp::filesystem::remove(bad / "audio" / "L.wav");
+
+	vector<fs::path> const expected = { dcdm_canonical_folder(auxiliary), dcdm_canonical_folder(bad), dcdm_canonical_folder(good) };
+	auto const found = dcdm_find(folder);
+	BOOST_CHECK(found == expected);
+	BOOST_CHECK(dcdm_find(good / "") == vector<fs::path>{ dcdm_canonical_folder(good) });
+	BOOST_CHECK(!dcdm_can_verify(folder));
+
+	auto verify = [](fs::path path) {
+		auto job = make_shared<VerifyDCPJob>(vector<fs::path>{ path }, vector<dcp::DecryptedKDM>{}, dcp::VerificationOptions{});
+		JobManager::instance()->add(job);
+		wait_for_jobs();
+		BOOST_REQUIRE(job->dcdm_result());
+		BOOST_CHECK_EQUAL(job->finished_ok(), job->dcdm_result()->ok());
+		return *job->dcdm_result();
+	};
+	BOOST_CHECK(verify(good).ok());
+	BOOST_CHECK(verify(auxiliary).ok());
+	auto const result = verify(bad);
+	BOOST_CHECK(mentions(result, "L.wav"));
+
+	auto const report = folder / "report.txt";
+	{
+		dcp::TextFormatter formatter(report);
+		dcdm_verify_report({{ good, verify(good) }, { bad, result }}, formatter);
+	}
+	auto const text = slurp(report);
+	BOOST_CHECK(text.find("No errors found.") != string::npos);
+	BOOST_CHECK(text.find("L.wav is missing") != string::npos);
+
+	/* An export that did not finish has no DCDM_INFO.txt, but is a DCDM to complain about */
+	dcp::filesystem::rename(bad / "DCDM_INFO.txt", bad / "DCDM_INCOMPLETE.txt");
+	BOOST_CHECK(!verify(bad).ok());
+
+	fs::remove_all(folder);
 }
 
 
@@ -344,6 +395,19 @@ BOOST_AUTO_TEST_CASE(dcdm_add_version_failure_keeps_version_test)
 	BOOST_CHECK_THROW(dcdm_add_version(base, version, base.parent_path(), "parent"), std::runtime_error);
 	BOOST_CHECK_THROW(dcdm_add_version(base, version, base / "auxiliary", "in_dcdm"), std::runtime_error);
 	BOOST_CHECK_THROW(dcdm_add_version(base, version, auxiliary, "two\nlines"), std::runtime_error);
+
+	/* The folder that the version's new files would go to */
+	auto const in_place = auxiliary / base.filename();
+	dcp::filesystem::create_directories(auxiliary);
+	dcp::filesystem::rename(version, in_place);
+	BOOST_CHECK_THROW(dcdm_add_version(base, in_place, auxiliary, "in_place"), std::runtime_error);
+	dcp::filesystem::rename(in_place, version);
+
+	/* A file that is not part of the DCDM, which would be deleted */
+	spit(version / "notes.txt", "notes");
+	BOOST_CHECK_THROW(dcdm_add_version(base, version, auxiliary, "notes"), std::runtime_error);
+	BOOST_CHECK(slurp(version / "notes.txt") == "notes");
+	dcp::filesystem::remove(version / "notes.txt");
 
 	/* A picture of the DCDM that cannot be read is not the same as the version's */
 	auto const picture = base / "picture" / "00000010.pdc.j2c";

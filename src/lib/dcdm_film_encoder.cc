@@ -136,7 +136,7 @@ check_output(boost::filesystem::path output)
 {
 	if (dcp::filesystem::exists(output / "DCDM_INCOMPLETE.txt")) {
 		throw std::runtime_error(
-			fmt::format(_("The DCDM output folder {} holds an incomplete DCDM export (see DCDM_INCOMPLETE.txt).  Empty it before exporting again."), output.string())
+			fmt::format(_("The DCDM output folder {} holds a DCDM export that is still running or did not finish (see DCDM_INCOMPLETE.txt).  Use another folder, or empty this one if no export is running."), output.string())
 			);
 	}
 	if (dcp::filesystem::exists(output) && !dcp::filesystem::is_empty(output)) {
@@ -251,6 +251,35 @@ DCDMFilmEncoder::atmos(shared_ptr<const dcp::AtmosFrame> frame, DCPTime time, At
 		return;
 	}
 
+	/* The butler starts when we are made, but nothing is written until go() has checked the folder.  The butler
+	 * only reads a little ahead, so there are few of these.
+	 */
+	if (!_atmos_started) {
+		_early_atmos.push_back({ frame, time, metadata });
+		return;
+	}
+
+	write_atmos(frame, time, metadata);
+}
+
+
+/** Start writing Atmos, with the frames that came before go() */
+void
+DCDMFilmEncoder::start_atmos()
+{
+	boost::mutex::scoped_lock lm(_atmos_mutex);
+	_atmos_started = true;
+	for (auto const& early: _early_atmos) {
+		write_atmos(early.frame, early.time, early.metadata);
+	}
+	_early_atmos.clear();
+}
+
+
+/** Write one frame of Atmos; _atmos_mutex must be locked */
+void
+DCDMFilmEncoder::write_atmos(shared_ptr<const dcp::AtmosFrame> frame, DCPTime time, AtmosMetadata metadata)
+{
 	int reel = 0;
 	while (reel + 1 < static_cast<int>(_reel_periods.size()) && _reel_periods[reel].to <= time) {
 		++reel;
@@ -313,16 +342,15 @@ DCDMFilmEncoder::go()
 {
 	auto const incomplete = _output / "DCDM_INCOMPLETE.txt";
 
-	/* Another export to the same folder may have run since we were made.  Our own Atmos may be there already */
-	if (dcp::filesystem::exists(_output / "DCDM_INFO.txt") || dcp::filesystem::exists(incomplete)) {
-		throw std::runtime_error(fmt::format(_("The DCDM output folder {} is not empty."), _output.string()));
-	}
+	/* Another export to the same folder may have run since we were made */
+	check_output(_output);
 
 	/* The folder is marked until the export is whole, in case the program stops */
 	dcp::filesystem::create_directories(_output);
-	mark_incomplete(_("the export was stopped"));
+	mark_incomplete(_("it is still running, or it was stopped"));
 
 	try {
+		start_atmos();
 		do_go();
 		dcp::filesystem::remove(incomplete);
 	} catch (std::exception& e) {
@@ -356,7 +384,7 @@ DCDMFilmEncoder::mark_incomplete(string why)
 		dcdm_write_file(
 			_output / "DCDM_INCOMPLETE.txt",
 			fmt::format(
-				"This DCDM export did not finish: {}\n"
+				"This DCDM export is not complete: {}\n"
 				"The files in this folder are incomplete and must not be used.\n",
 				why
 				)

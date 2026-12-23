@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <set>
 #include <stdexcept>
 
 
@@ -402,10 +403,8 @@ struct Use
 }
 
 
-/** @return the canonical path of @param folder, which need not exist, with no slash at its end */
-static
 fs::path
-canonical_folder(fs::path const& folder)
+dcdm_canonical_folder(fs::path const& folder)
 {
 	/* weakly_canonical() leaves a relative path that does not exist relative */
 	auto const path = dcp::filesystem::weakly_canonical(dcp::filesystem::absolute(folder));
@@ -560,21 +559,40 @@ check_same_pictures(vector<fs::path> const& dcdm_reels, vector<fs::path> const& 
 }
 
 
+/** The version is deleted once it is added, so refuse one with a file that would be lost.
+ *  @param planned the version's own files that are in the plan
+ *  @throw std::runtime_error if the version holds anything else than those, pictures, DCDM_INFO.txt and hidden files
+ */
+static
+void
+check_nothing_unknown(fs::path const& version, std::set<fs::path> const& planned)
+{
+	for (auto const& i: dcp::filesystem::recursive_directory_iterator(version)) {
+		auto const path = i.path();
+		if (dcp::filesystem::is_directory(path) || boost::starts_with(path.filename().string(), ".") ||
+		    path == version / info_file || dcdm_is_picture(path) || planned.count(path)) {
+			continue;
+		}
+		throw std::runtime_error(fmt::format("{} is not part of a DCDM and would be deleted with the version: move it first", path.string()));
+	}
+}
+
+
 void
 dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string name)
 {
 	check_version_name(name);
 
 	/* The index holds paths relative to the auxiliary folder, which need canonical paths to be right */
-	dcdm = canonical_folder(dcdm);
-	version = canonical_folder(version);
-	auxiliary = canonical_folder(auxiliary);
+	dcdm = dcdm_canonical_folder(dcdm);
+	version = dcdm_canonical_folder(version);
+	auxiliary = dcdm_canonical_folder(auxiliary);
 	auto const root = auxiliary / dcdm.filename();
 	if (is_within(root, dcdm)) {
 		throw std::runtime_error("The auxiliary folder must not be the DCDM, inside it or the folder that holds it");
 	}
 	/* The version is deleted at the end */
-	if (is_within(dcdm, version) || is_within(auxiliary, version)) {
+	if (is_within(dcdm, version) || is_within(root, version)) {
 		throw std::runtime_error("The version's folder must not be, or hold, the DCDM or the auxiliary folder");
 	}
 
@@ -617,6 +635,7 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 	}
 
 	vector<Use> to_store;
+	std::set<fs::path> planned;
 	for (size_t reel = 0; reel < dcdm_reels.size(); ++reel) {
 		auto const reel_name = fmt::format("reel_{:02d}", reel + 1);
 		text += fmt::format("  {}:\n", reel_name);
@@ -624,12 +643,15 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 			auto relative = use.to.lexically_relative(auxiliary);
 			/* Another drive on Windows has no relative path */
 			text += fmt::format("    {} = {}\n", use.what, (relative.empty() ? use.to : relative).generic_string());
+			planned.insert(use.from);
 			if (use.store) {
 				to_store.push_back(use);
 			}
 		}
 	}
 	text += "\n";
+
+	check_nothing_unknown(version, planned);
 
 	/* Copy, then write the index, and only then delete the version, so that a failure loses nothing */
 	vector<fs::path> stored;
