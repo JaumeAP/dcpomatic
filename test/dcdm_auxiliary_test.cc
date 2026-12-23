@@ -202,11 +202,20 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_job_test)
 	dcdm_add_version(good, version, auxiliary, "quiet");
 	dcp::filesystem::remove(bad / "audio" / "L.wav");
 
+	/* Links must not be followed: one of these leads back to the folder being searched */
+	fs::create_directory_symlink(dcdm_canonical_folder(folder), folder / "loop");
+	fs::create_directory_symlink(dcdm_canonical_folder(good), folder / "link");
+
 	vector<fs::path> const expected = { dcdm_canonical_folder(auxiliary), dcdm_canonical_folder(bad), dcdm_canonical_folder(good) };
 	auto const found = dcdm_find(folder);
 	BOOST_CHECK(found == expected);
 	BOOST_CHECK(dcdm_find(good / "") == vector<fs::path>{ dcdm_canonical_folder(good) });
 	BOOST_CHECK(!dcdm_can_verify(folder));
+
+	/* A DCP in the same folder is what must be checked */
+	spit(good / "ASSETMAP.xml", "a DCP");
+	BOOST_CHECK(!dcdm_can_verify(good));
+	dcp::filesystem::remove(good / "ASSETMAP.xml");
 
 	auto verify = [](fs::path path) {
 		auto job = make_shared<VerifyDCPJob>(vector<fs::path>{ path }, vector<dcp::DecryptedKDM>{}, dcp::VerificationOptions{});
@@ -451,6 +460,15 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_atmos_in_one_reel_test)
 	BOOST_REQUIRE(!dcp::filesystem::exists(dcdm / "reel_02" / "atmos.mxf"));
 	auto const result = dcdm_verify(dcdm);
 	BOOST_CHECK_MESSAGE(result.ok(), boost::join(result.problems, "\n"));
+
+	/* A picture outside the reels is not compared with the DCDM's, so a version that has one is refused */
+	auto const version = fs::path("build/test/dcdm_atmos_in_one_reel_version");
+	dcp::filesystem::remove_all(version);
+	fs::copy(dcdm, version, fs::copy_options::recursive);
+	spit(version / "extra.dpx", "a picture");
+	BOOST_CHECK_THROW(dcdm_add_version(dcdm, version, "build/test/dcdm_atmos_in_one_reel_auxiliary", "extra"), std::runtime_error);
+	BOOST_CHECK(slurp(version / "extra.dpx") == "a picture");
+	dcp::filesystem::remove_all(version);
 
 	dcp::filesystem::remove(dcdm / "reel_01" / "atmos.mxf");
 	BOOST_CHECK(mentions(dcdm_verify(dcdm), "reel 1: no atmos.mxf"));

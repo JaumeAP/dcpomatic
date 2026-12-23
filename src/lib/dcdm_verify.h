@@ -70,10 +70,12 @@ DCDMVerification dcdm_verify(boost::filesystem::path dcdm, boost::optional<boost
 DCDMVerification dcdm_verify_auxiliary(boost::filesystem::path auxiliary, boost::optional<boost::filesystem::path> manifest = boost::none);
 
 
-/** @return true if @param folder is something for dcdm_verify_folder(): a DCDM, whole or not, or an auxiliary folder */
+/** @return true if @param folder is something for dcdm_verify_folder(): a DCDM, whole or not, or an auxiliary folder.
+ *  A folder that also holds a DCP is not, so that the DCP is what gets checked.
+ */
 bool dcdm_can_verify(boost::filesystem::path folder);
 
-/** @return every folder that dcdm_can_verify(), in path order: @param folder or, if it is not one, those inside it.
+/** @return every folder that dcdm_can_verify(), in path order: @param folder or, if it is not one, those inside it, without following links.
  *  The paths are absolute, with no slash at the end.
  */
 std::vector<boost::filesystem::path> dcdm_find(boost::filesystem::path folder);

@@ -323,13 +323,19 @@ private:
 		if (_write_log->get()) {
 			for (size_t i = 0; i < _dcp_paths.size(); ++i) {
 				auto const path = _dcp_paths[i].path();
-				if (auto const& dcdm = jobs[i]->dcdm_result()) {
-					dcp::TextFormatter formatter(path.parent_path() / (path.filename().string() + "-REPORT.txt"));
-					dcdm_verify_report({{ path, *dcdm }}, formatter);
-					continue;
+				auto const& dcdm = jobs[i]->dcdm_result();
+				auto const log = dcdm ? path.parent_path() / (path.filename().string() + "-REPORT.txt") : path / "REPORT.txt";
+				/* The folder may be read-only, which must not lose the results on screen */
+				try {
+					dcp::TextFormatter formatter(log);
+					if (dcdm) {
+						dcdm_verify_report({{ path, *dcdm }}, formatter);
+					} else {
+						dcp::verify_report({ jobs[i]->result() }, formatter);
+					}
+				} catch (exception& e) {
+					error_dialog(this, wxString::Format(_("Could not write the log %s"), std_to_wx(log.string())), std_to_wx(e.what()));
 				}
-				dcp::TextFormatter formatter(path / "REPORT.txt");
-				dcp::verify_report({ jobs[i]->result() }, formatter);
 			}
 		}
 
@@ -391,13 +397,9 @@ private:
 		wxProgressDialog progress(variant::wx::dcpomatic(), _("Examining DCPs and DCDMs"));
 		vector<DCPPath> dcp_paths;
 		for (auto path: dcps) {
-			auto const dcdms = dcdm_find(path);
-			for (auto const& dcdm: dcdms) {
+			for (auto const& dcdm: dcdm_find(path)) {
 				progress.Pulse();
 				dcp_paths.push_back(DCPPath(dcdm, _kdms));
-			}
-			if (dcdm_can_verify(path)) {
-				continue;
 			}
 			for (auto const& dcp: dcp::find_potential_dcps(path)) {
 				progress.Pulse();

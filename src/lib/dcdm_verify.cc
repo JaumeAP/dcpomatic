@@ -674,6 +674,9 @@ dcdm_verify_auxiliary(fs::path auxiliary, boost::optional<fs::path> manifest)
 bool
 dcdm_can_verify(fs::path folder)
 {
+	if (dcp::filesystem::exists(folder / "ASSETMAP") || dcp::filesystem::exists(folder / "ASSETMAP.xml")) {
+		return false;
+	}
 	for (string file: { "DCDM_INFO.txt", "DCDM_INCOMPLETE.txt", "AUXILIAR_INFO.txt" }) {
 		if (dcp::filesystem::exists(folder / file)) {
 			return true;
@@ -683,25 +686,39 @@ dcdm_can_verify(fs::path folder)
 }
 
 
+/** Add to @param found @param folder or, if it is not one to verify, those inside it.  Links are not followed, as
+ *  one can lead back to a folder that holds it.
+ */
+static
+void
+find_in(fs::path const& folder, vector<fs::path>& found)
+{
+	if (dcdm_can_verify(folder)) {
+		found.push_back(folder);
+		return;
+	}
+
+	for (auto const& i: dcp::filesystem::directory_iterator(folder)) {
+		boost::system::error_code ec;
+		if (fs::symlink_status(i.path(), ec).type() != fs::directory_file) {
+			continue;
+		}
+		try {
+			find_in(i.path(), found);
+		} catch (fs::filesystem_error&) {
+			/* A folder that we may not read */
+		}
+	}
+}
+
+
 vector<fs::path>
 dcdm_find(fs::path folder)
 {
-	folder = dcdm_canonical_folder(folder);
-	if (dcdm_can_verify(folder)) {
-		return { folder };
-	}
-
 	vector<fs::path> found;
+	folder = dcdm_canonical_folder(folder);
 	if (dcp::filesystem::is_directory(folder)) {
-		for (auto const& i: dcp::filesystem::directory_iterator(folder)) {
-			try {
-				for (auto const& inside: dcdm_find(i.path())) {
-					found.push_back(inside);
-				}
-			} catch (fs::filesystem_error&) {
-				/* A folder that we may not read */
-			}
-		}
+		find_in(folder, found);
 	}
 	std::sort(found.begin(), found.end());
 	return found;

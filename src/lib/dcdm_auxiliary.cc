@@ -537,14 +537,17 @@ check_version_name(string const& name)
 }
 
 
-/** @throw std::runtime_error if the pictures of any reel are not the same, byte for byte */
+/** @return the version's pictures
+ *  @throw std::runtime_error if the pictures of any reel are not the same, byte for byte
+ */
 static
-void
+std::set<fs::path>
 check_same_pictures(vector<fs::path> const& dcdm_reels, vector<fs::path> const& version_reels)
 {
 	if (dcdm_reels.size() != version_reels.size()) {
 		throw std::runtime_error("The version does not have the DCDM's reels");
 	}
+	std::set<fs::path> checked;
 	for (size_t reel = 0; reel < dcdm_reels.size(); ++reel) {
 		auto const files = picture_files(version_reels[reel]);
 		if (files != picture_files(dcdm_reels[reel])) {
@@ -554,23 +557,25 @@ check_same_pictures(vector<fs::path> const& dcdm_reels, vector<fs::path> const& 
 			if (!same_bytes(dcdm_reels[reel] / file, version_reels[reel] / file)) {
 				throw std::runtime_error(fmt::format("Reel {}: {} differs from the DCDM's: it needs a DCDM of its own", reel + 1, file.string()));
 			}
+			checked.insert(version_reels[reel] / file);
 		}
 	}
+	return checked;
 }
 
 
 /** The version is deleted once it is added, so refuse one with a file that would be lost.
- *  @param planned the version's own files that are in the plan
- *  @throw std::runtime_error if the version holds anything else than those, pictures, DCDM_INFO.txt and hidden files
+ *  @param known the version's pictures that are the DCDM's too, and its files that are in the plan
+ *  @throw std::runtime_error if the version holds anything else than those, DCDM_INFO.txt and hidden files
  */
 static
 void
-check_nothing_unknown(fs::path const& version, std::set<fs::path> const& planned)
+check_nothing_unknown(fs::path const& version, std::set<fs::path> const& known)
 {
 	for (auto const& i: dcp::filesystem::recursive_directory_iterator(version)) {
 		auto const path = i.path();
 		if (dcp::filesystem::is_directory(path) || boost::starts_with(path.filename().string(), ".") ||
-		    path == version / info_file || dcdm_is_picture(path) || planned.count(path)) {
+		    path == version / info_file || known.count(path)) {
 			continue;
 		}
 		throw std::runtime_error(fmt::format("{} is not part of a DCDM and would be deleted with the version: move it first", path.string()));
@@ -605,7 +610,7 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 
 	auto const dcdm_reels = dcdm_reel_directories(dcdm);
 	auto const version_reels = dcdm_reel_directories(version);
-	check_same_pictures(dcdm_reels, version_reels);
+	auto known = check_same_pictures(dcdm_reels, version_reels);
 
 	auto const entry = string("VERSION ") + name + "\n";
 	string text;
@@ -635,7 +640,6 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 	}
 
 	vector<Use> to_store;
-	std::set<fs::path> planned;
 	for (size_t reel = 0; reel < dcdm_reels.size(); ++reel) {
 		auto const reel_name = fmt::format("reel_{:02d}", reel + 1);
 		text += fmt::format("  {}:\n", reel_name);
@@ -643,7 +647,7 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 			auto relative = use.to.lexically_relative(auxiliary);
 			/* Another drive on Windows has no relative path */
 			text += fmt::format("    {} = {}\n", use.what, (relative.empty() ? use.to : relative).generic_string());
-			planned.insert(use.from);
+			known.insert(use.from);
 			if (use.store) {
 				to_store.push_back(use);
 			}
@@ -651,7 +655,7 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 	}
 	text += "\n";
 
-	check_nothing_unknown(version, planned);
+	check_nothing_unknown(version, known);
 
 	/* Copy, then write the index, and only then delete the version, so that a failure loses nothing */
 	vector<fs::path> stored;
