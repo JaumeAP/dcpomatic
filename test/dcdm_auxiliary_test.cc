@@ -180,6 +180,27 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_good_dcdm_test)
 	dcdm_write_manifest(dcdm, inside);
 	BOOST_CHECK_MESSAGE(dcdm_verify(dcdm, inside).ok(), boost::join(dcdm_verify(dcdm, inside).problems, "\n"));
 
+	/* The folder can be given in any way */
+	auto const text = slurp(inside);
+	BOOST_CHECK(!text.empty());
+	dcdm_write_manifest(dcdm / "audio" / "..", inside);
+	BOOST_CHECK(slurp(inside) == text);
+	BOOST_CHECK(dcdm_verify(dcdm / "audio" / "..", inside).ok());
+	dcdm_write_manifest(dcdm / ".", inside);
+	BOOST_CHECK(slurp(inside) == text);
+	BOOST_CHECK(dcdm_verify(dcdm / ".", inside).ok());
+
+	/* There is nothing to list in an empty folder */
+	auto const empty = boost::filesystem::path("build/test/dcdm_verify_good_empty");
+	dcp::filesystem::create_directories(empty);
+	BOOST_CHECK_THROW(dcdm_write_manifest(empty, manifest), std::runtime_error);
+	dcp::filesystem::remove_all(empty);
+
+	/* One that cannot be read is a problem, not a crash */
+	dcp::filesystem::create_directories(dcdm / "folder");
+	BOOST_CHECK(mentions(dcdm_verify(dcdm, dcdm / "folder"), "cannot be read"));
+	dcp::filesystem::remove_all(dcdm / "folder");
+
 	/* One that cannot be written is an error */
 	BOOST_CHECK_THROW(dcdm_write_manifest(dcdm, dcdm / "no_such_folder" / "manifest.txt"), std::runtime_error);
 
@@ -374,6 +395,33 @@ BOOST_AUTO_TEST_CASE(dcdm_add_version_paths_test)
 
 	boost::filesystem::remove_all(base);
 	dcp::filesystem::remove_all(auxiliary);
+}
+
+
+/** The index is right if the auxiliary folder is given as a link to a folder somewhere else */
+BOOST_AUTO_TEST_CASE(dcdm_add_version_auxiliary_link_test)
+{
+	auto const base = export_dcdm(make_film("dcdm_auxiliary_link_base_film", 0x40, 0), "dcdm_auxiliary_link_base");
+	auto const version = export_dcdm(make_film("dcdm_auxiliary_link_version_film", 0x40, -6), "dcdm_auxiliary_link_version");
+	auto const elsewhere = boost::filesystem::path("build/test/dcdm_auxiliary_link_elsewhere");
+	auto const link = boost::filesystem::path("build/test/dcdm_auxiliary_link");
+	dcp::filesystem::remove_all(elsewhere);
+	dcp::filesystem::create_directories(elsewhere / "auxiliary");
+	boost::filesystem::remove(link);
+	boost::filesystem::create_directory_symlink(boost::filesystem::absolute(elsewhere / "auxiliary"), link);
+
+	dcdm_add_version(base, version, link, "quiet");
+
+	auto const info = slurp(elsewhere / "auxiliary" / "AUXILIAR_INFO.txt");
+	BOOST_CHECK(info.find("sound L.wav = ../../dcdm_auxiliary_link_base/audio/L.wav\n") != string::npos);
+	for (auto const& auxiliary: { link, elsewhere / "auxiliary" }) {
+		auto const result = dcdm_verify_auxiliary(auxiliary);
+		BOOST_CHECK_MESSAGE(result.ok(), boost::join(result.problems, "\n"));
+	}
+
+	boost::filesystem::remove(link);
+	dcp::filesystem::remove_all(base);
+	dcp::filesystem::remove_all(elsewhere);
 }
 
 

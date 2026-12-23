@@ -21,6 +21,7 @@
 
 #include "dcdm_auxiliary.h"
 #include "exceptions.h"
+#include <dcp/array_data.h>
 #include <dcp/atmos_asset.h>
 #include <dcp/atmos_asset_reader.h>
 #include <dcp/atmos_frame.h>
@@ -28,7 +29,6 @@
 #include <dcp/filesystem.h>
 #include <fmt/format.h>
 #include <boost/algorithm/string.hpp>
-#include <boost/filesystem/fstream.hpp>
 #include <boost/regex.hpp>
 #include <algorithm>
 #include <cstdint>
@@ -47,14 +47,27 @@ static string const auxiliary_info_file = "AUXILIAR_INFO.txt";
 
 
 static
-string
-read_text(boost::filesystem::path const& path)
+dcp::File
+open_to_read(boost::filesystem::path const& path)
 {
-	boost::filesystem::ifstream in(dcp::filesystem::fix_long_path(path), std::ios::binary);
-	if (!in) {
-		throw std::runtime_error(fmt::format("Could not open {}", path.string()));
+	dcp::File file(path, "rb");
+	if (!file) {
+		throw OpenFileError(path, file.open_error(), OpenFileError::READ);
 	}
-	return string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	return file;
+}
+
+
+/** @return the number of bytes read, which is less than @param size only at the end of the file */
+static
+size_t
+read_some(dcp::File& file, boost::filesystem::path const& path, void* data, size_t size)
+{
+	auto const read = file.read(data, 1, size);
+	if (file.error()) {
+		throw ReadFileError(path, errno);
+	}
+	return read;
 }
 
 
@@ -81,7 +94,7 @@ dcdm_read_info(boost::filesystem::path dcdm)
 
 	DCDMInfo info;
 	vector<string> lines;
-	boost::split(lines, read_text(path), boost::is_any_of("\n"));
+	boost::split(lines, dcdm_read_file(path), boost::is_any_of("\n"));
 	bool in_reels = false;
 	boost::regex const reel_line("^ +[0-9]+: ([0-9]+) frames, starts at frame");
 	for (auto const& line: lines) {
@@ -169,12 +182,20 @@ dcdm_is_picture(boost::filesystem::path path)
 }
 
 
+string
+dcdm_read_file(boost::filesystem::path path)
+{
+	dcp::ArrayData const data(path);
+	return string(reinterpret_cast<char const*>(data.data()), data.size());
+}
+
+
 void
 dcdm_write_file(boost::filesystem::path path, string const& contents)
 {
 	dcp::File file(path, "wb");
 	if (!file) {
-		throw FileError("Could not open file for writing", path);
+		throw OpenFileError(path, file.open_error(), OpenFileError::WRITE);
 	}
 	file.checked_write(contents.data(), contents.size());
 	file.close();
@@ -188,44 +209,39 @@ same_bytes(boost::filesystem::path const& a, boost::filesystem::path const& b)
 	if (dcp::filesystem::file_size(a) != dcp::filesystem::file_size(b)) {
 		return false;
 	}
-	boost::filesystem::ifstream x(dcp::filesystem::fix_long_path(a), std::ios::binary);
-	boost::filesystem::ifstream y(dcp::filesystem::fix_long_path(b), std::ios::binary);
-	vector<char> p(1 << 20), q(1 << 20);
-	/* A file that cannot be read must not pass for the same: the caller may delete the other */
-	auto check = [](boost::filesystem::ifstream const& stream, boost::filesystem::path const& path) {
-		if (!stream.is_open() || stream.bad()) {
-			throw std::runtime_error(fmt::format("Could not read {}", path.string()));
-		}
-	};
-	check(x, a);
-	check(y, b);
-	while (x && y) {
-		x.read(p.data(), p.size());
-		y.read(q.data(), q.size());
-		check(x, a);
-		check(y, b);
-		if (x.gcount() != y.gcount() || memcmp(p.data(), q.data(), x.gcount()) != 0) {
+
+	/* A file that cannot be read must not pass for the same (this throws): the caller may delete the other */
+	auto x = open_to_read(a);
+	auto y = open_to_read(b);
+	vector<uint8_t> p(1 << 20), q(1 << 20);
+	while (true) {
+		auto const n = read_some(x, a, p.data(), p.size());
+		if (n != read_some(y, b, q.data(), q.size()) || memcmp(p.data(), q.data(), n) != 0) {
 			return false;
 		}
+		if (n == 0) {
+			return true;
+		}
 	}
-	return true;
 }
 
 
 boost::optional<size_t>
 dcdm_wav_data_offset(boost::filesystem::path path)
 {
-	boost::filesystem::ifstream in(dcp::filesystem::fix_long_path(path), std::ios::binary);
+	dcp::File file(path, "rb");
+	if (!file) {
+		return boost::none;
+	}
+
 	uint8_t riff[12];
-	in.read(reinterpret_cast<char*>(riff), 12);
-	if (in.gcount() != 12 || memcmp(riff, "RIFF", 4) || memcmp(riff + 8, "WAVE", 4)) {
+	if (file.read(riff, 1, 12) != 12 || memcmp(riff, "RIFF", 4) || memcmp(riff + 8, "WAVE", 4)) {
 		return boost::none;
 	}
 	size_t offset = 12;
 	while (true) {
 		uint8_t chunk[8];
-		in.read(reinterpret_cast<char*>(chunk), 8);
-		if (in.gcount() != 8) {
+		if (file.read(chunk, 1, 8) != 8) {
 			return boost::none;
 		}
 		uint32_t const size = chunk[4] | (chunk[5] << 8) | (chunk[6] << 16) | (static_cast<uint32_t>(chunk[7]) << 24);
@@ -235,7 +251,7 @@ dcdm_wav_data_offset(boost::filesystem::path path)
 		}
 		/* Chunks are padded to an even length */
 		auto const skip = static_cast<size_t>(size) + (size & 1);
-		in.seekg(static_cast<std::streamoff>(skip), std::ios::cur);
+		file.seek(skip, SEEK_CUR);
 		offset += skip;
 	}
 }
@@ -254,25 +270,26 @@ dcdm_same_sound(boost::filesystem::path a, boost::filesystem::path b)
 		return false;
 	}
 
-	boost::filesystem::ifstream x(dcp::filesystem::fix_long_path(a), std::ios::binary);
-	boost::filesystem::ifstream y(dcp::filesystem::fix_long_path(b), std::ios::binary);
+	auto x = open_to_read(a);
+	auto y = open_to_read(b);
 	vector<uint8_t> p(3 << 20), q(3 << 20);
 
 	/* The same format: the fmt chunk is the first, at 12 (it holds the sample rate); the bext chunk's date is not compared */
-	x.read(reinterpret_cast<char*>(p.data()), 36);
-	y.read(reinterpret_cast<char*>(q.data()), 36);
+	read_some(x, a, p.data(), 36);
+	read_some(y, b, q.data(), 36);
 	if (memcmp(p.data() + 12, q.data() + 12, 24) != 0) {
 		return false;
 	}
 
-	x.seekg(*offset_a);
-	y.seekg(*offset_b);
-	while (x && y) {
-		x.read(reinterpret_cast<char*>(p.data()), p.size());
-		y.read(reinterpret_cast<char*>(q.data()), q.size());
-		auto const n = static_cast<size_t>(x.gcount());
-		if (n != static_cast<size_t>(y.gcount())) {
+	x.seek(*offset_a, SEEK_SET);
+	y.seek(*offset_b, SEEK_SET);
+	while (true) {
+		auto const n = read_some(x, a, p.data(), p.size());
+		if (n != read_some(y, b, q.data(), q.size())) {
 			return false;
+		}
+		if (n == 0) {
+			return true;
 		}
 		if (memcmp(p.data(), q.data(), n) == 0) {
 			continue;
@@ -287,7 +304,6 @@ dcdm_same_sound(boost::filesystem::path a, boost::filesystem::path b)
 			}
 		}
 	}
-	return true;
 }
 
 
@@ -319,7 +335,7 @@ dcdm_same_text(boost::filesystem::path a, boost::filesystem::path b)
 	auto strip = [](string s) {
 		return boost::regex_replace(s, boost::regex("<(Id|IssueDate|SubtitleID)>[^<]*</\\1>"), string());
 	};
-	return strip(read_text(a)) == strip(read_text(b));
+	return strip(dcdm_read_file(a)) == strip(dcdm_read_file(b));
 }
 
 
@@ -344,6 +360,22 @@ void
 make_read_only(boost::filesystem::path const& path)
 {
 	boost::filesystem::permissions(dcp::filesystem::fix_long_path(path), boost::filesystem::owner_read | boost::filesystem::group_read | boost::filesystem::others_read);
+}
+
+
+/** Make @param path writable so that Windows will replace or delete it.  Errors are ignored, as whatever is then done
+ *  with the file gives its own.
+ */
+static
+void
+make_writable(boost::filesystem::path const& path)
+{
+	boost::system::error_code ec;
+	boost::filesystem::permissions(
+		dcp::filesystem::fix_long_path(path),
+		boost::filesystem::owner_read | boost::filesystem::owner_write | boost::filesystem::group_read | boost::filesystem::others_read,
+		ec
+		);
 }
 
 
@@ -375,7 +407,7 @@ dcdm_link_identical_pictures(boost::filesystem::path dcdm, boost::filesystem::pa
 			dcp::filesystem::create_hard_link(mine, temporary);
 			/* Windows does not replace a read-only file; one with other links shares its permissions with them */
 			if (dcp::filesystem::hard_link_count(theirs) == 1) {
-				boost::filesystem::permissions(dcp::filesystem::fix_long_path(theirs), boost::filesystem::owner_read | boost::filesystem::owner_write | boost::filesystem::group_read | boost::filesystem::others_read);
+				make_writable(theirs);
 			}
 			dcp::filesystem::rename(temporary, theirs);
 			++shared;
@@ -405,8 +437,8 @@ struct Use
 boost::filesystem::path
 dcdm_canonical_folder(boost::filesystem::path const& folder)
 {
-	/* weakly_canonical() leaves a relative path that does not exist relative */
-	auto const path = dcp::filesystem::weakly_canonical(dcp::filesystem::absolute(folder));
+	/* weakly_canonical() leaves a relative path that does not exist relative; libdcp's does not resolve links */
+	auto const path = boost::filesystem::weakly_canonical(dcp::filesystem::absolute(folder));
 	return path.filename().empty() || path.filename() == "." ? path.parent_path() : path;
 }
 
@@ -516,7 +548,7 @@ write_index(boost::filesystem::path const& auxiliary, string const& text)
 	make_read_only(temporary);
 	if (dcp::filesystem::exists(info)) {
 		/* Windows does not replace a read-only file */
-		boost::filesystem::permissions(dcp::filesystem::fix_long_path(info), boost::filesystem::owner_read | boost::filesystem::owner_write | boost::filesystem::group_read | boost::filesystem::others_read);
+		make_writable(info);
 	}
 	/* Nothing may fail after this: the new index is in place */
 	dcp::filesystem::rename(temporary, info);
@@ -614,7 +646,7 @@ dcdm_add_version(boost::filesystem::path dcdm, boost::filesystem::path version, 
 	auto const entry = string("VERSION ") + name + "\n";
 	string text;
 	if (dcp::filesystem::exists(auxiliary / auxiliary_info_file)) {
-		text = read_text(auxiliary / auxiliary_info_file);
+		text = dcdm_read_file(auxiliary / auxiliary_info_file);
 		if (text.find(entry) != string::npos) {
 			throw std::runtime_error(fmt::format("The auxiliary folder already has a version called {}", name));
 		}
@@ -672,8 +704,8 @@ dcdm_add_version(boost::filesystem::path dcdm, boost::filesystem::path version, 
 		write_index(auxiliary, text);
 	} catch (...) {
 		for (auto const& path: stored) {
+			make_writable(path);
 			boost::system::error_code ec;
-			boost::filesystem::permissions(dcp::filesystem::fix_long_path(path), boost::filesystem::owner_read | boost::filesystem::owner_write, ec);
 			dcp::filesystem::remove(path, ec);
 		}
 		throw;
@@ -683,7 +715,7 @@ dcdm_add_version(boost::filesystem::path dcdm, boost::filesystem::path version, 
 		for (auto const& i: dcp::filesystem::recursive_directory_iterator(version)) {
 			/* A picture that is a hard link shares its permissions with the DCDM's, which must stay as they are */
 			if (dcp::filesystem::is_regular_file(i.path()) && dcp::filesystem::hard_link_count(i.path()) == 1) {
-				boost::filesystem::permissions(dcp::filesystem::fix_long_path(i.path()), boost::filesystem::owner_read | boost::filesystem::owner_write);
+				make_writable(i.path());
 			}
 		}
 		dcp::filesystem::remove_all(version);
