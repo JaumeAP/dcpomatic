@@ -5,7 +5,7 @@ Please see [dcpomatic.com](https://dcpomatic.com/) for details.
 ## This is the Plus
 
 This repository is Carl Hetherington's DCP-o-matic with some improvements that Carl has not added to his own
-repository yet. All but the last one have been sent to him as a pull request and is waiting for him. When Carl takes one, it
+repository yet. All but the last one have been sent to him as pull requests; the open ones are waiting for him. When Carl takes one, it
 stops being an improvement here and is simply part of his code.
 
 - `carl` is Carl's code exactly as it is now, with nothing of ours added.
