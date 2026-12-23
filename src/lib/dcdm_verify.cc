@@ -544,7 +544,7 @@ DCDMVerification
 dcdm_verify(boost::filesystem::path dcdm, boost::optional<boost::filesystem::path> manifest)
 {
 	/* Windows does not resolve . and .. in long paths */
-	dcdm = dcdm_canonical_folder(dcdm);
+	dcdm = dcdm_canonical_path(dcdm);
 
 	Problems problems;
 	DCDMVerification result;
@@ -620,7 +620,7 @@ dcdm_verify(boost::filesystem::path dcdm, boost::optional<boost::filesystem::pat
 DCDMVerification
 dcdm_verify_auxiliary(boost::filesystem::path auxiliary, boost::optional<boost::filesystem::path> manifest)
 {
-	auxiliary = dcdm_canonical_folder(auxiliary);
+	auxiliary = dcdm_canonical_path(auxiliary);
 
 	Problems problems;
 	DCDMVerification result;
@@ -648,10 +648,10 @@ dcdm_verify_auxiliary(boost::filesystem::path auxiliary, boost::optional<boost::
 				problems.add(fmt::format("AUXILIAR_INFO.txt gives no file in `{}'", boost::trim_copy(line)));
 				continue;
 			}
-			auto const path = auxiliary / m[1].str();
+			auto const path = dcdm_canonical_path(auxiliary / m[1].str());
 			++result.files_checked;
 			if (dcp::filesystem::exists(path)) {
-				named.insert(dcp::filesystem::canonical(path).string());
+				named.insert(path.string());
 			} else {
 				problems.add(fmt::format("AUXILIAR_INFO.txt names {}, which does not exist", m[1].str()));
 			}
@@ -660,7 +660,7 @@ dcdm_verify_auxiliary(boost::filesystem::path auxiliary, boost::optional<boost::
 
 	for (auto const& i: dcp::filesystem::recursive_directory_iterator(auxiliary)) {
 		if (dcp::filesystem::is_regular_file(i.path()) && i.path().filename() != "AUXILIAR_INFO.txt" && !boost::starts_with(i.path().filename().string(), ".")) {
-			auto const canonical = dcp::filesystem::canonical(i.path()).string();
+			auto const canonical = dcdm_canonical_path(i.path()).string();
 			/* A text asset's fonts are named through the file that uses them, not one by one */
 			if (!named.count(canonical) && i.path().extension() != ".ttf" && i.path().extension() != ".otf" && i.path().extension() != ".ttc") {
 				problems.add(fmt::format("{} is not named by AUXILIAR_INFO.txt", i.path().lexically_relative(auxiliary).generic_string()));
@@ -722,7 +722,7 @@ vector<boost::filesystem::path>
 dcdm_find(boost::filesystem::path folder)
 {
 	vector<boost::filesystem::path> found;
-	folder = dcdm_canonical_folder(folder);
+	folder = dcdm_canonical_path(folder);
 	if (dcp::filesystem::is_directory(folder)) {
 		find_in(folder, found);
 	}
@@ -734,6 +734,7 @@ dcdm_find(boost::filesystem::path folder)
 DCDMVerification
 dcdm_verify_folder(boost::filesystem::path folder, boost::optional<boost::filesystem::path> manifest)
 {
+	folder = dcdm_canonical_path(folder);
 	return dcp::filesystem::exists(folder / "AUXILIAR_INFO.txt") ? dcdm_verify_auxiliary(folder, manifest) : dcdm_verify(folder, manifest);
 }
 
@@ -763,7 +764,7 @@ dcdm_verify_report(vector<std::pair<boost::filesystem::path, DCDMVerification>> 
 void
 dcdm_write_manifest(boost::filesystem::path root, boost::filesystem::path manifest)
 {
-	root = dcdm_canonical_folder(root);
+	root = dcdm_canonical_path(root);
 	auto const hashes = hash_files(files_for_manifest(root, manifest));
 	if (hashes.empty()) {
 		throw std::runtime_error(fmt::format("{} has no files to list in a manifest", root.string()));

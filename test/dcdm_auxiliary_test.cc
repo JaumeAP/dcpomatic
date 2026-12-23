@@ -223,13 +223,13 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_job_test)
 	dcp::filesystem::remove(bad / "audio" / "L.wav");
 
 	/* Links must not be followed: one of these leads back to the folder being searched */
-	boost::filesystem::create_directory_symlink(dcdm_canonical_folder(folder), folder / "loop");
-	boost::filesystem::create_directory_symlink(dcdm_canonical_folder(good), folder / "link");
+	boost::filesystem::create_directory_symlink(dcdm_canonical_path(folder), folder / "loop");
+	boost::filesystem::create_directory_symlink(dcdm_canonical_path(good), folder / "link");
 
-	vector<boost::filesystem::path> const expected = { dcdm_canonical_folder(auxiliary), dcdm_canonical_folder(bad), dcdm_canonical_folder(good) };
+	vector<boost::filesystem::path> const expected = { dcdm_canonical_path(auxiliary), dcdm_canonical_path(bad), dcdm_canonical_path(good) };
 	auto const found = dcdm_find(folder);
 	BOOST_CHECK(found == expected);
-	BOOST_CHECK(dcdm_find(good / "") == vector<boost::filesystem::path>{dcdm_canonical_folder(good)});
+	BOOST_CHECK(dcdm_find(good / "") == vector<boost::filesystem::path>{dcdm_canonical_path(good)});
 	BOOST_CHECK(!dcdm_can_verify(folder));
 
 	/* A DCP in the same folder is what must be checked */
@@ -253,7 +253,7 @@ BOOST_AUTO_TEST_CASE(dcdm_verify_job_test)
 	auto const report = folder / "report.txt";
 	{
 		dcp::TextFormatter formatter(report);
-		dcdm_verify_report({{ good, verify(good) }, { bad, result }}, formatter);
+		dcdm_verify_report({ {good, verify(good)}, {bad, result} }, formatter);
 	}
 	auto const text = slurp(report);
 	BOOST_CHECK(text.find("No errors found.") != string::npos);

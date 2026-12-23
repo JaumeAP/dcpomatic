@@ -1,0 +1,54 @@
+# Carl Hetherington's C++ layout, fitted on 2026-12-23 to the 16,183 lines of upstream/v2.19.x that he wrote in
+# the year before (it leaves 95% of them as they are).  He publishes no .clang-format.
+# Do not run clang-format with it on whole files: use scripts/format.py, which only touches the lines of a branch
+# and leaves alone the layouts that Carl himself writes in two ways.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++17
+ColumnLimit: 0
+IndentWidth: 8
+TabWidth: 8
+UseTab: ForContinuationAndIndentation
+ContinuationIndentWidth: 8
+ConstructorInitializerIndentWidth: 8
+AccessModifierOffset: -8
+IndentCaseLabels: false
+BreakConstructorInitializers: BeforeComma
+PackConstructorInitializers: Never
+BreakInheritanceList: BeforeColon
+PointerAlignment: Left
+DerivePointerAlignment: false
+QualifierAlignment: Leave
+SortIncludes: Never
+SortUsingDeclarations: Never
+ReflowComments: false
+MaxEmptyLinesToKeep: 3
+SpaceBeforeRangeBasedForLoopColon: false
+BreakTemplateDeclarations: Yes
+BreakAfterReturnType: Automatic
+FixNamespaceComments: false
+AlignAfterOpenBracket: BlockIndent
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortBlocksOnASingleLine: Empty
+AlignOperands: DontAlign
+AlignTrailingComments:
+  Kind: Leave
+SpacesBeforeTrailingComments: 1
+SpaceAfterCStyleCast: true
+Cpp11BracedListStyle: false
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterClass: true
+  AfterStruct: true
+  AfterEnum: true
+  AfterUnion: true
+  AfterNamespace: false
+  AfterControlStatement: Never
+  BeforeElse: false
+  BeforeCatch: false
+  BeforeLambdaBody: false
+  SplitEmptyFunction: true
+  SplitEmptyRecord: true
+InsertNewlineAtEOF: true
+BreakStringLiterals: false

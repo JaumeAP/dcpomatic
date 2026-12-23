@@ -382,8 +382,8 @@ make_writable(boost::filesystem::path const& path)
 int
 dcdm_link_identical_pictures(boost::filesystem::path dcdm, boost::filesystem::path other)
 {
-	dcdm = dcdm_canonical_folder(dcdm);
-	other = dcdm_canonical_folder(other);
+	dcdm = dcdm_canonical_path(dcdm);
+	other = dcdm_canonical_path(other);
 
 	auto const a = dcdm_reel_directories(dcdm);
 	auto const b = dcdm_reel_directories(other);
@@ -438,11 +438,11 @@ struct Use
 
 
 boost::filesystem::path
-dcdm_canonical_folder(boost::filesystem::path const& folder)
+dcdm_canonical_path(boost::filesystem::path const& path)
 {
 	/* weakly_canonical() leaves a relative path that does not exist relative; libdcp's does not resolve links */
-	auto const path = dcp::filesystem::unfix_long_path(boost::filesystem::weakly_canonical(dcp::filesystem::fix_long_path(dcp::filesystem::absolute(folder))));
-	return path.filename().empty() || path.filename() == "." ? path.parent_path() : path;
+	auto const canonical = dcp::filesystem::unfix_long_path(boost::filesystem::weakly_canonical(dcp::filesystem::fix_long_path(dcp::filesystem::absolute(path))));
+	return canonical.filename().empty() || canonical.filename() == "." ? canonical.parent_path() : canonical;
 }
 
 
@@ -623,9 +623,9 @@ dcdm_add_version(boost::filesystem::path dcdm, boost::filesystem::path version, 
 	check_version_name(name);
 
 	/* The index holds paths relative to the auxiliary folder, which need canonical paths to be right */
-	dcdm = dcdm_canonical_folder(dcdm);
-	version = dcdm_canonical_folder(version);
-	auxiliary = dcdm_canonical_folder(auxiliary);
+	dcdm = dcdm_canonical_path(dcdm);
+	version = dcdm_canonical_path(version);
+	auxiliary = dcdm_canonical_path(auxiliary);
 	auto const root = auxiliary / dcdm.filename();
 	if (is_within(root, dcdm)) {
 		throw std::runtime_error("The auxiliary folder must not be the DCDM, inside it or the folder that holds it");
