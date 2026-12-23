@@ -40,7 +40,6 @@
 
 using std::string;
 using std::vector;
-namespace fs = boost::filesystem;
 
 
 static string const info_file = "DCDM_INFO.txt";
@@ -49,9 +48,9 @@ static string const auxiliary_info_file = "AUXILIAR_INFO.txt";
 
 static
 string
-read_text(fs::path const& path)
+read_text(boost::filesystem::path const& path)
 {
-	fs::ifstream in(path, std::ios::binary);
+	boost::filesystem::ifstream in(dcp::filesystem::fix_long_path(path), std::ios::binary);
 	if (!in) {
 		throw std::runtime_error(fmt::format("Could not open {}", path.string()));
 	}
@@ -73,7 +72,7 @@ after(string const& line, string const& key, string& value)
 
 
 DCDMInfo
-dcdm_read_info(fs::path dcdm)
+dcdm_read_info(boost::filesystem::path dcdm)
 {
 	auto const path = dcdm / info_file;
 	if (!dcp::filesystem::exists(path)) {
@@ -145,10 +144,10 @@ dcdm_read_info(fs::path dcdm)
 }
 
 
-vector<fs::path>
-dcdm_reel_directories(fs::path dcdm)
+vector<boost::filesystem::path>
+dcdm_reel_directories(boost::filesystem::path dcdm)
 {
-	vector<fs::path> reels;
+	vector<boost::filesystem::path> reels;
 	for (int i = 1; ; ++i) {
 		auto const dir = dcdm / fmt::format("reel_{:02d}", i);
 		if (!dcp::filesystem::is_directory(dir)) {
@@ -164,14 +163,14 @@ dcdm_reel_directories(fs::path dcdm)
 
 
 bool
-dcdm_is_picture(fs::path path)
+dcdm_is_picture(boost::filesystem::path path)
 {
 	return (path.extension() == ".j2c" || path.extension() == ".dpx") && !boost::starts_with(path.filename().string(), ".");
 }
 
 
 void
-dcdm_write_file(fs::path path, string const& contents)
+dcdm_write_file(boost::filesystem::path path, string const& contents)
 {
 	dcp::File file(path, "wb");
 	if (!file) {
@@ -184,16 +183,16 @@ dcdm_write_file(fs::path path, string const& contents)
 
 static
 bool
-same_bytes(fs::path const& a, fs::path const& b)
+same_bytes(boost::filesystem::path const& a, boost::filesystem::path const& b)
 {
 	if (dcp::filesystem::file_size(a) != dcp::filesystem::file_size(b)) {
 		return false;
 	}
-	fs::ifstream x(a, std::ios::binary);
-	fs::ifstream y(b, std::ios::binary);
+	boost::filesystem::ifstream x(dcp::filesystem::fix_long_path(a), std::ios::binary);
+	boost::filesystem::ifstream y(dcp::filesystem::fix_long_path(b), std::ios::binary);
 	vector<char> p(1 << 20), q(1 << 20);
 	/* A file that cannot be read must not pass for the same: the caller may delete the other */
-	auto check = [](fs::ifstream const& stream, fs::path const& path) {
+	auto check = [](boost::filesystem::ifstream const& stream, boost::filesystem::path const& path) {
 		if (!stream.is_open() || stream.bad()) {
 			throw std::runtime_error(fmt::format("Could not read {}", path.string()));
 		}
@@ -214,9 +213,9 @@ same_bytes(fs::path const& a, fs::path const& b)
 
 
 boost::optional<size_t>
-dcdm_wav_data_offset(fs::path path)
+dcdm_wav_data_offset(boost::filesystem::path path)
 {
-	fs::ifstream in(path, std::ios::binary);
+	boost::filesystem::ifstream in(dcp::filesystem::fix_long_path(path), std::ios::binary);
 	uint8_t riff[12];
 	in.read(reinterpret_cast<char*>(riff), 12);
 	if (in.gcount() != 12 || memcmp(riff, "RIFF", 4) || memcmp(riff + 8, "WAVE", 4)) {
@@ -243,7 +242,7 @@ dcdm_wav_data_offset(fs::path path)
 
 
 bool
-dcdm_same_sound(fs::path a, fs::path b)
+dcdm_same_sound(boost::filesystem::path a, boost::filesystem::path b)
 {
 	auto const offset_a = dcdm_wav_data_offset(a);
 	auto const offset_b = dcdm_wav_data_offset(b);
@@ -255,8 +254,8 @@ dcdm_same_sound(fs::path a, fs::path b)
 		return false;
 	}
 
-	fs::ifstream x(a, std::ios::binary);
-	fs::ifstream y(b, std::ios::binary);
+	boost::filesystem::ifstream x(dcp::filesystem::fix_long_path(a), std::ios::binary);
+	boost::filesystem::ifstream y(dcp::filesystem::fix_long_path(b), std::ios::binary);
 	vector<uint8_t> p(3 << 20), q(3 << 20);
 
 	/* The same format: the fmt chunk is the first, at 12 (it holds the sample rate); the bext chunk's date is not compared */
@@ -293,7 +292,7 @@ dcdm_same_sound(fs::path a, fs::path b)
 
 
 bool
-dcdm_same_atmos(fs::path a, fs::path b)
+dcdm_same_atmos(boost::filesystem::path a, boost::filesystem::path b)
 {
 	dcp::AtmosAsset x(a);
 	dcp::AtmosAsset y(b);
@@ -314,7 +313,7 @@ dcdm_same_atmos(fs::path a, fs::path b)
 
 
 bool
-dcdm_same_text(fs::path a, fs::path b)
+dcdm_same_text(boost::filesystem::path a, boost::filesystem::path b)
 {
 	/* The asset ID, the issue date and the subtitle ID are new every time a text asset is written */
 	auto strip = [](string s) {
@@ -326,10 +325,10 @@ dcdm_same_text(fs::path a, fs::path b)
 
 /** Picture files of a reel, relative to it */
 static
-vector<fs::path>
-picture_files(fs::path reel)
+vector<boost::filesystem::path>
+picture_files(boost::filesystem::path reel)
 {
-	vector<fs::path> out;
+	vector<boost::filesystem::path> out;
 	for (auto const& i: dcp::filesystem::recursive_directory_iterator(reel)) {
 		if (dcp::filesystem::is_regular_file(i.path()) && dcdm_is_picture(i.path())) {
 			out.push_back(i.path().lexically_relative(reel));
@@ -342,14 +341,14 @@ picture_files(fs::path reel)
 
 static
 void
-make_read_only(fs::path const& path)
+make_read_only(boost::filesystem::path const& path)
 {
-	fs::permissions(path, fs::owner_read | fs::group_read | fs::others_read);
+	boost::filesystem::permissions(dcp::filesystem::fix_long_path(path), boost::filesystem::owner_read | boost::filesystem::group_read | boost::filesystem::others_read);
 }
 
 
 int
-dcdm_link_identical_pictures(fs::path dcdm, fs::path other)
+dcdm_link_identical_pictures(boost::filesystem::path dcdm, boost::filesystem::path other)
 {
 	auto const a = dcdm_reel_directories(dcdm);
 	auto const b = dcdm_reel_directories(other);
@@ -365,7 +364,7 @@ dcdm_link_identical_pictures(fs::path dcdm, fs::path other)
 			if (!dcp::filesystem::exists(mine)) {
 				continue;
 			}
-			if (dcp::filesystem::exists(theirs) && fs::equivalent(mine, theirs)) {
+			if (dcp::filesystem::exists(theirs) && boost::filesystem::equivalent(dcp::filesystem::fix_long_path(mine), dcp::filesystem::fix_long_path(theirs))) {
 				++shared;
 				continue;
 			}
@@ -376,9 +375,9 @@ dcdm_link_identical_pictures(fs::path dcdm, fs::path other)
 			dcp::filesystem::create_hard_link(mine, temporary);
 			/* Windows does not replace a read-only file; one with other links shares its permissions with them */
 			if (dcp::filesystem::hard_link_count(theirs) == 1) {
-				fs::permissions(theirs, fs::owner_read | fs::owner_write | fs::group_read | fs::others_read);
+				boost::filesystem::permissions(dcp::filesystem::fix_long_path(theirs), boost::filesystem::owner_read | boost::filesystem::owner_write | boost::filesystem::group_read | boost::filesystem::others_read);
 			}
-			fs::rename(temporary, theirs);
+			dcp::filesystem::rename(temporary, theirs);
 			++shared;
 		}
 	}
@@ -393,9 +392,9 @@ struct Use
 {
 	string what;
 	/** The version's own file */
-	fs::path from;
+	boost::filesystem::path from;
 	/** The file to take for the version, in the DCDM or in the auxiliary folder */
-	fs::path to;
+	boost::filesystem::path to;
 	/** true if @ref to does not exist yet and is to be a copy of @ref from */
 	bool store;
 };
@@ -403,8 +402,8 @@ struct Use
 }
 
 
-fs::path
-dcdm_canonical_folder(fs::path const& folder)
+boost::filesystem::path
+dcdm_canonical_folder(boost::filesystem::path const& folder)
 {
 	/* weakly_canonical() leaves a relative path that does not exist relative */
 	auto const path = dcp::filesystem::weakly_canonical(dcp::filesystem::absolute(folder));
@@ -417,10 +416,10 @@ dcdm_canonical_folder(fs::path const& folder)
  */
 static
 bool
-is_within(fs::path path, fs::path const& folder)
+is_within(boost::filesystem::path path, boost::filesystem::path const& folder)
 {
 	while (true) {
-		if (dcp::filesystem::exists(path) && fs::equivalent(path, folder)) {
+		if (dcp::filesystem::exists(path) && boost::filesystem::equivalent(dcp::filesystem::fix_long_path(path), dcp::filesystem::fix_long_path(folder))) {
 			return true;
 		}
 		auto const parent = path.parent_path();
@@ -434,7 +433,7 @@ is_within(fs::path path, fs::path const& folder)
 
 static
 bool
-same_file(fs::path const& a, fs::path const& b)
+same_file(boost::filesystem::path const& a, boost::filesystem::path const& b)
 {
 	if (a.extension() == ".wav") {
 		return dcdm_same_sound(a, b);
@@ -452,7 +451,7 @@ same_file(fs::path const& a, fs::path const& b)
  */
 static
 vector<Use>
-plan_reel(fs::path const& dcdm_reel, fs::path const& version_reel, fs::path const& stored, string const& name)
+plan_reel(boost::filesystem::path const& dcdm_reel, boost::filesystem::path const& version_reel, boost::filesystem::path const& stored, string const& name)
 {
 	vector<Use> uses;
 
@@ -460,9 +459,9 @@ plan_reel(fs::path const& dcdm_reel, fs::path const& version_reel, fs::path cons
 	 * @param in_dcdm the file's path in a DCDM's reel
 	 * @param to where to store it if it is new
 	 */
-	auto add = [&](string const& what, string const& kind, fs::path const& in_dcdm, fs::path const& to) {
+	auto add = [&](string const& what, string const& kind, boost::filesystem::path const& in_dcdm, boost::filesystem::path const& to) {
 		auto const from = version_reel / in_dcdm;
-		vector<fs::path> candidates = { dcdm_reel / in_dcdm };
+		vector<boost::filesystem::path> candidates = { dcdm_reel / in_dcdm };
 		if (dcp::filesystem::is_directory(stored)) {
 			for (auto const& i: dcp::filesystem::directory_iterator(stored)) {
 				if (boost::starts_with(i.path().filename().string(), kind + "-")) {
@@ -483,7 +482,7 @@ plan_reel(fs::path const& dcdm_reel, fs::path const& version_reel, fs::path cons
 		if (!dcp::filesystem::is_directory(version_reel / kind)) {
 			continue;
 		}
-		vector<fs::path> files;
+		vector<boost::filesystem::path> files;
 		for (auto const& i: dcp::filesystem::directory_iterator(version_reel / kind)) {
 			if (dcp::filesystem::is_regular_file(i.path()) && !boost::starts_with(i.path().filename().string(), ".")) {
 				files.push_back(i.path().filename());
@@ -491,7 +490,7 @@ plan_reel(fs::path const& dcdm_reel, fs::path const& version_reel, fs::path cons
 		}
 		std::sort(files.begin(), files.end());
 		for (auto const& file: files) {
-			add((kind == "audio" ? "sound" : kind) + " " + file.string(), kind, fs::path(kind) / file, stored / (kind + "-" + name) / file);
+			add((kind == "audio" ? "sound" : kind) + " " + file.string(), kind, boost::filesystem::path(kind) / file, stored / (kind + "-" + name) / file);
 		}
 	}
 
@@ -506,7 +505,7 @@ plan_reel(fs::path const& dcdm_reel, fs::path const& version_reel, fs::path cons
 /** Write @param text as the auxiliary folder's index; the old index stays until the new one is complete */
 static
 void
-write_index(fs::path const& auxiliary, string const& text)
+write_index(boost::filesystem::path const& auxiliary, string const& text)
 {
 	auto const info = auxiliary / auxiliary_info_file;
 	auto const temporary = auxiliary / (auxiliary_info_file + ".tmp");
@@ -517,7 +516,7 @@ write_index(fs::path const& auxiliary, string const& text)
 	make_read_only(temporary);
 	if (dcp::filesystem::exists(info)) {
 		/* Windows does not replace a read-only file */
-		fs::permissions(info, fs::owner_read | fs::owner_write | fs::group_read | fs::others_read);
+		boost::filesystem::permissions(dcp::filesystem::fix_long_path(info), boost::filesystem::owner_read | boost::filesystem::owner_write | boost::filesystem::group_read | boost::filesystem::others_read);
 	}
 	/* Nothing may fail after this: the new index is in place */
 	dcp::filesystem::rename(temporary, info);
@@ -541,13 +540,13 @@ check_version_name(string const& name)
  *  @throw std::runtime_error if the pictures of any reel are not the same, byte for byte
  */
 static
-std::set<fs::path>
-check_same_pictures(vector<fs::path> const& dcdm_reels, vector<fs::path> const& version_reels)
+std::set<boost::filesystem::path>
+check_same_pictures(vector<boost::filesystem::path> const& dcdm_reels, vector<boost::filesystem::path> const& version_reels)
 {
 	if (dcdm_reels.size() != version_reels.size()) {
 		throw std::runtime_error("The version does not have the DCDM's reels");
 	}
-	std::set<fs::path> checked;
+	std::set<boost::filesystem::path> checked;
 	for (size_t reel = 0; reel < dcdm_reels.size(); ++reel) {
 		auto const files = picture_files(version_reels[reel]);
 		if (files != picture_files(dcdm_reels[reel])) {
@@ -570,7 +569,7 @@ check_same_pictures(vector<fs::path> const& dcdm_reels, vector<fs::path> const& 
  */
 static
 void
-check_nothing_unknown(fs::path const& version, std::set<fs::path> const& known)
+check_nothing_unknown(boost::filesystem::path const& version, std::set<boost::filesystem::path> const& known)
 {
 	for (auto const& i: dcp::filesystem::recursive_directory_iterator(version)) {
 		auto const path = i.path();
@@ -584,7 +583,7 @@ check_nothing_unknown(fs::path const& version, std::set<fs::path> const& known)
 
 
 void
-dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string name)
+dcdm_add_version(boost::filesystem::path dcdm, boost::filesystem::path version, boost::filesystem::path auxiliary, string name)
 {
 	check_version_name(name);
 
@@ -658,7 +657,7 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 	check_nothing_unknown(version, known);
 
 	/* Copy, then write the index, and only then delete the version, so that a failure loses nothing */
-	vector<fs::path> stored;
+	vector<boost::filesystem::path> stored;
 	try {
 		dcp::filesystem::create_directories(auxiliary);
 		for (auto const& use: to_store) {
@@ -674,7 +673,7 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 	} catch (...) {
 		for (auto const& path: stored) {
 			boost::system::error_code ec;
-			fs::permissions(path, fs::owner_read | fs::owner_write, ec);
+			boost::filesystem::permissions(dcp::filesystem::fix_long_path(path), boost::filesystem::owner_read | boost::filesystem::owner_write, ec);
 			dcp::filesystem::remove(path, ec);
 		}
 		throw;
@@ -684,7 +683,7 @@ dcdm_add_version(fs::path dcdm, fs::path version, fs::path auxiliary, string nam
 		for (auto const& i: dcp::filesystem::recursive_directory_iterator(version)) {
 			/* A picture that is a hard link shares its permissions with the DCDM's, which must stay as they are */
 			if (dcp::filesystem::is_regular_file(i.path()) && dcp::filesystem::hard_link_count(i.path()) == 1) {
-				fs::permissions(i.path(), fs::owner_read | fs::owner_write);
+				boost::filesystem::permissions(dcp::filesystem::fix_long_path(i.path()), boost::filesystem::owner_read | boost::filesystem::owner_write);
 			}
 		}
 		dcp::filesystem::remove_all(version);
