@@ -49,6 +49,10 @@ DCDM export and import (a master for archive or grading, nine pull requests):
     `dcpomatic2_create`) sets up the film to make a DCP of it again: every reel in its place, each sound file on its
     channel, Atmos, closed captions in their track, and the pictures re-encoded.
 
+All nine were put together in [#106](https://github.com/cth103/dcpomatic/pull/106), which is closed. The Plus also has what
+#106 added to them: corrections to follow the SMPTE standards, an 8 second head leader with sync pops (skipped on import),
+Broadcast Wave sound files, a verifier (`--verify-dcdm`) and an auxiliary folder for other versions of the same picture.
+
 Sign language video (the interpreter video carried on sound channel 15):
 
 17. [#100](https://github.com/cth103/dcpomatic/pull/100): the sign language video language can only be set when the
