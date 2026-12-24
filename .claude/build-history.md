@@ -16,6 +16,7 @@ The second part is `CLAUDE.md` as it was in `main` at `9b7c54574`, word for word
 1. Pull requests at `cth103/dcpomatic`: #96, #106, #108, #110, #111, #114, #115 and #116 are open, and none is a draft. #113 is closed. #116 (`reexamine-content-fix`, on `v2.19.x` only) is the fix called "not yet a pull request" below; its branch is at `cd414a839`.
 1. The whole suite of `v2.19.x`, with and without the commits of #116 (`cd414a839` and `21fddc102`), gave `exit=201` on 2026-12-24 with one failure, `remake_with_subtitle_test`. The cause is not known: the prefix's `libopenjp2.2.5.4.dylib` has no `fmadd`, `fmsub` or `fmla` instruction, so it is not the missing `-ffp-contract=off` that the text below warns about.
 1. `run-cdist.sh` takes a branch or commit in Carl's repository, not a folder of this Mac, and uses the environment 2.18 unless `ENVIRONMENT=2.20` is given (for `v2.19.x`).
+1. `6ba2f21` is the branch `v2.20.x` of `dcpomatic-test-data` on Carl's server, so a plain clone from him does bring it. A clone of the main checkout's `test/data` does not: there it is under `refs/remotes/all/`.
 1. The `dcpverify` of `prefix-v2.19` and of `prefix-plus-beta` both start when `LIBDCP_RESOURCES` is `dcpomatic-carl/prefix-v2.19/share/libdcp`. Without it, both stop with `Could not open tags file`.
 
 # CLAUDE.md at `9b7c54574`
