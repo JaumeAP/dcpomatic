@@ -43,7 +43,7 @@ This file holds what every session needs. Read `.claude/build-history.md` only b
 
 ## Commands
 
-Set `C` and `S` as in "Layout". Run everything from the worktree that holds the code you are testing, never from the main checkout, with the environment of its line. A branch being worked on gets its own worktree and its own build folder; the ones in the table are for the lines as they are.
+Set `C` and `S` as in "Layout". Run everything from the worktree that holds the code you are testing, never from the main checkout, with the environment of its line. A branch being worked on gets its own worktree and its own build folder outside it, such as `$C/<name>-build`; the ones in the table are for the lines as they are.
 
 1. Configure, also after changing the compiler, ccache or the flags: `source <environment>; python3 waf configure --c++17 -o <build folder>` (`--disable-tests` leaves out `unit-tests`).
 1. Build: `source <environment>; python3 waf build -j8`.
