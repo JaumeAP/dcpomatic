@@ -55,7 +55,7 @@ Take as little of his time as possible.
 1. Before opening a pull request, check that none of our open pull requests on `cth103/dcpomatic` has a comment or review from him that we have not answered. If one has, answer it first (with the user's approval of the text) and only then open the new one.
 1. Every pull request to `cth103/dcpomatic` ends with the sentence that assigns the copyright (`CLAUDE.md`).
 1. Say only what was really run, and on which line.
-1. Explain as simply as possible: short sentences, plain words, the fewest lines that say what changed, what was tested and the result. Do not complicate it with long explanations, extra detail or jargon he does not need.
+1. Explain as simply as possible: short sentences, plain words, the fewest lines that say what changed, what was tested and the result. Do not complicate it with long explanations, extra detail or jargon he does not need. The build report of section 8 is the only exception: it goes at the end, as short as its items allow.
 
 ## 6. What he is working on
 
@@ -69,12 +69,12 @@ Take as little of his time as possible.
 
 ## 8. Build report in every pull request
 
-Every code pull request to `cth103/dcpomatic` or `cth103/libdcp` says, in its description, exactly how it was built and tested. Nothing is approximated: take each value from the tools (`sw_vers`, `xcodebuild -version`, `clang --version`, `date`, the `git rev-parse` of each checkout) when the pull request is written. Before every pull request, and before every update of its description, read them again: a value from an earlier build is not reused. The status of each build and test run (passed, failed, the counts, the exit line and the log path) is taken from the log or the output file of that run when the description is written, never from memory or from an earlier message.
+Every code pull request to `cth103/dcpomatic` or `cth103/libdcp` says, in its description, exactly how it was built and tested. Nothing is approximated: take each value from the tools (`sw_vers`, `xcodebuild -version`, `clang --version`, `date`, the `git rev-parse` of each checkout) when each build and each test run starts and ends. Before every pull request, and before every update of its description, read them again: if the commit or a version has changed since that run, build and test again, or give the values recorded then as those of that run. Never attach a new value to an old result. The status of each build and test run (passed, failed, the counts, the exit line and the name of the log) is taken from the log or the output file of that run when the description is written, never from memory or from an earlier message. Name scripts, logs, folders and the SDK by their last name only (`run-tests.sh`, `MacOSX11.0.sdk`), never with a path of this Mac: those paths name an AI tool, which the signature rule of `CLAUDE.md` forbids.
 
 1. Commit: the full hash of each branch tested, and its base (`upstream/main` `d702ff5b0` or `upstream/v2.19.x` `21fddc102`, as they were when tested).
 1. Standard and beta: each line on its own, with the exact environment script (`env.sh` or `env-v2.19.sh`), the build and test commands, and the local date and time (`date`) at which each build and each test run started and ended.
 1. Machine: model and chip (`sysctl -n machdep.cpu.brand_string`, `hw.model`), macOS version and build, Xcode version and build, Apple clang version.
-1. macOS 11.0 emulation: the SDK path, `-arch arm64`, `MACOSX_DEPLOYMENT_TARGET=11.0`, `-mmacosx-version-min=11.0`, `-stdlib=libc++`, and the prefix of the libraries (`osx-environment/arm64/11.0`). State where it differs from cdist's `OSXSingleTarget` flags (the official build, which the cdist configuration `cdist.conf` sets to SDK `11.0`, arm deployment `11.0`).
+1. macOS 11.0 emulation: the SDK, `-arch arm64`, `MACOSX_DEPLOYMENT_TARGET=11.0`, `-mmacosx-version-min=11.0`, `-stdlib=libc++`, and the prefix of the libraries (Carl's `osx-environment`, `arm64/11.0`; for the beta also the overlay `prefix-v2.19`, with FFmpeg 8 and libdcp 1.11.2). State where it differs from cdist's `OSXSingleTarget` flags (the official build, which the cdist configuration `cdist.conf` sets to SDK `11.0`, arm deployment `11.0`).
 1. Linux: only if run. Give the runner (GitHub Actions `ubuntu-24.04`, container `ubuntu:24.04`), the run number and the commit. A Docker container on our Mac is not used unless it has been run; say so when it has not.
 1. Each of these sections ends with a short summary line of what passed and what did not.
 1. Times are written in the description as local time with the time zone, never as an estimate.
