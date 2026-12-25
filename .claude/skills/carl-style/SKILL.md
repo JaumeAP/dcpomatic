@@ -52,8 +52,10 @@ Take as little of his time as possible.
 1. Never force-push or rebase a branch whose pull request is open: add commits, or merge. He may have started reading it.
 1. Do not close a pull request he may be reading. Before closing one, check his comments, his reviews and his branches (next section). If one was closed while he was studying it, reopen it with one short explanation, unless its content is already merged or in another open pull request.
 1. Open no new pull request until he has answered some of the open ones.
+1. Before opening a pull request, check that none of our open pull requests on `cth103/dcpomatic` has a comment or review from him that we have not answered. If one has, answer it first (with the user's approval of the text) and only then open the new one.
 1. Every pull request to `cth103/dcpomatic` ends with the sentence that assigns the copyright (`CLAUDE.md`).
 1. Say only what was really run, and on which line.
+1. Explain as simply as possible: short sentences, plain words, the fewest lines that say what changed, what was tested and the result. Do not complicate it with long explanations, extra detail or jargon he does not need.
 
 ## 6. What he is working on
 
@@ -64,3 +66,17 @@ Take as little of his time as possible.
 ## 7. The Plus
 
 1. A pull request that is open with him belongs in the Plus. When he takes it, it leaves the pending list.
+
+## 8. Build report in every pull request
+
+Every code pull request to `cth103/dcpomatic` or `cth103/libdcp` says, in its description, exactly how it was built and tested. Nothing is approximated: take each value from the tools (`sw_vers`, `xcodebuild -version`, `clang --version`, `date`, the `git rev-parse` of each checkout) when the pull request is written. Before every pull request, and before every update of its description, read them again: a value from an earlier build is not reused. The status of each build and test run (passed, failed, the counts, the exit line and the log path) is taken from the log or the output file of that run when the description is written, never from memory or from an earlier message.
+
+1. Commit: the full hash of each branch tested, and its base (`upstream/main` `d702ff5b0` or `upstream/v2.19.x` `21fddc102`, as they were when tested).
+1. Standard and beta: each line on its own, with the exact environment script (`env.sh` or `env-v2.19.sh`), the build and test commands, and the local date and time (`date`) at which each build and each test run started and ended.
+1. Machine: model and chip (`sysctl -n machdep.cpu.brand_string`, `hw.model`), macOS version and build, Xcode version and build, Apple clang version.
+1. macOS 11.0 emulation: the SDK path, `-arch arm64`, `MACOSX_DEPLOYMENT_TARGET=11.0`, `-mmacosx-version-min=11.0`, `-stdlib=libc++`, and the prefix of the libraries (`osx-environment/arm64/11.0`). State where it differs from cdist's `OSXSingleTarget` flags (the official build, which the cdist configuration `cdist.conf` sets to SDK `11.0`, arm deployment `11.0`).
+1. Linux: only if run. Give the runner (GitHub Actions `ubuntu-24.04`, container `ubuntu:24.04`), the run number and the commit. A Docker container on our Mac is not used unless it has been run; say so when it has not.
+1. Each of these sections ends with a short summary line of what passed and what did not.
+1. Times are written in the description as local time with the time zone, never as an estimate.
+1. Verification: list only what was actually run, each with its date and its result: the code reviews (bugs and quality, with their findings and how each was fixed), the sanitizers (AddressSanitizer, UndefinedBehaviorSanitizer, ThreadSanitizer: the build flags and the cases run), and the mutations (the change removed or reverted and the test that then fails). Write "none" for any kind that was not run. Then a short note: the code was verified in these ways, and nothing else.
+1. Each new test is shown to fail without the change and to pass with it, on each line, with the result of both runs.
