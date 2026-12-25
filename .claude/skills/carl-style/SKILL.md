@@ -55,7 +55,7 @@ Take as little of his time as possible.
 1. Before opening a pull request, check that none of our open pull requests on `cth103/dcpomatic` has a comment or review from him that we have not answered. If one has, answer it first (with the user's approval of the text) and only then open the new one.
 1. Every pull request to `cth103/dcpomatic` ends with the sentence that assigns the copyright (`CLAUDE.md`).
 1. Say only what was really run, and on which line.
-1. Explain as simply as possible: short sentences, plain words, the fewest lines that say what changed, what was tested and the result. Do not complicate it with long explanations, extra detail or jargon he does not need. The build report of section 8 is the only exception: it goes at the end, as short as its items allow.
+1. Explain as simply as possible: short sentences, plain words, the fewest lines that say what changed, what was tested and the result. Do not complicate it with long explanations, extra detail or jargon he does not need. The build report of section 8 is the only exception: it goes last, just before the copyright sentence, as short as its items allow.
 
 ## 6. What he is working on
 
