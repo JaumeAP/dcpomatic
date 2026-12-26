@@ -18,6 +18,7 @@ The second part is `CLAUDE.md` as it was in `main` at `9b7c54574`, word for word
 1. `run-cdist.sh` takes a branch or commit in Carl's repository, not a folder of this Mac, and uses the environment 2.18 unless `ENVIRONMENT=2.20` is given (for `v2.19.x`). It does not complete as it stands: `cdist-work` is now a link to `/Volumes/Inateck 2TB/dcpomatic-std/cdist-work`, and `cdist` puts that real path, which has a space, unquoted into its `git clone`; the `work-*/src/dcpomatic` of earlier runs are still there and stop the clone too. Before the move, no run with Carl's unmodified `cdist` had finished either: `build.log` stops at `-Werror,-Wimplicit-const-int-float-conversion` in the tests, and the three `package*.log` end with `cdist exit=1`. The runs that ended with `cdist exit=0` are the `*-tests.log`, made with a patched `cdist` (`run-cdist-tests.sh`, not official).
 1. `6ba2f21` is the branch `v2.20.x` of `dcpomatic-test-data` on Carl's server, so a plain clone from him does bring it. A clone of the main checkout's `test/data` does not: there it is under `refs/remotes/all/`.
 1. The `dcpverify` of `prefix-v2.19` and of `prefix-plus-beta` both start when `LIBDCP_RESOURCES` is `dcpomatic-carl/prefix-v2.19/share/libdcp`. Without it, both stop with `Could not open tags file`.
+1. The hook `.claude/hooks/check_binaries.py` checks only some builds, not every one as the text below says (checked 2026-12-26): the macOS 11.0 rule in the current `CLAUDE.md` says what to check by hand.
 
 # CLAUDE.md at `9b7c54574`
 
