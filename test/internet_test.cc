@@ -19,8 +19,12 @@
 */
 
 
+#include "lib/http_server.h"
 #include "lib/internet.h"
+#include <fmt/format.h>
+#include <boost/bind/bind.hpp>
 #include <boost/test/unit_test.hpp>
+#include <boost/thread.hpp>
 
 
 using std::string;
@@ -40,4 +44,29 @@ BOOST_AUTO_TEST_CASE(no_login_in_download_error_test)
 		BOOST_CHECK(error->find("fred") == string::npos);
 		BOOST_CHECK(error->find("sec") == string::npos);
 	}
+}
+
+
+/** Check that a user name and password in a URL are not passed on after a download */
+BOOST_AUTO_TEST_CASE(no_login_after_download_test)
+{
+	auto constexpr HTTP_PORT = 9143;
+
+	/* This will give a 404 page, which is good enough as something to download */
+	HTTPServer server(HTTP_PORT);
+	boost::thread server_thread(boost::bind(&HTTPServer::run, &server));
+
+	string loaded;
+	auto load = [&loaded](boost::filesystem::path, string url) {
+		loaded = url;
+		return optional<string>();
+	};
+
+	auto const error = get_from_url(fmt::format("http://fred:secret@127.0.0.1:{}/file", HTTP_PORT), true, false, load);
+
+	server.stop();
+	server_thread.join();
+
+	BOOST_CHECK(!error);
+	BOOST_CHECK_EQUAL(loaded, fmt::format("http://127.0.0.1:{}/file", HTTP_PORT));
 }

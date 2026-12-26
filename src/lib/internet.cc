@@ -84,6 +84,20 @@ ls_url(string url)
 }
 
 
+/** @return URL without any user name and password that it contains */
+static
+string
+without_login(string url)
+{
+	auto const scheme = url.find("://");
+	auto const login = url.rfind('@');
+	if (scheme == string::npos || login == string::npos) {
+		return url;
+	}
+	return url.substr(0, scheme + 3) + url.substr(login + 1);
+}
+
+
 static size_t
 get_from_url_data(void* buffer, size_t size, size_t nmemb, void* stream)
 {
@@ -121,8 +135,7 @@ get_from_url(string url, bool pasv, bool skip_pasv_ip, ScopedTemporary& temp)
 	f.close();
 	curl_easy_cleanup(curl);
 	if (cr != CURLE_OK) {
-		/* Don't show any user name and password that are in the URL */
-		return fmt::format(_("Download failed ({} error {})"), url.substr(url.rfind('@') + 1), (int) cr);
+		return fmt::format(_("Download failed ({} error {})"), without_login(url), (int) cr);
 	}
 
 	return {};
@@ -137,7 +150,7 @@ get_from_url(string url, bool pasv, bool skip_pasv_ip, function<optional<string>
 	if (e) {
 		return e;
 	}
-	return load(temp.path(), url);
+	return load(temp.path(), without_login(url));
 }
 
 
@@ -202,5 +215,5 @@ get_from_zip_url(string url, string file, bool pasv, bool skip_pasv_ip, function
 	zip_close(zip);
 	f.close();
 
-	return load(temp_cert.path(), url);
+	return load(temp_cert.path(), without_login(url));
 }
