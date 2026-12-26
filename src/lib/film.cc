@@ -2902,12 +2902,12 @@ Film::reusable_dcp_assets() const
 				auto overlaps = overlapping_content(asset.period());
 				switch (asset.type()) {
 				case DCPAsset::Type::VIDEO:
-					if (dcp->picture_encrypted() == encrypt_picture() && video_is_reusable(dcp, overlaps)) {
+					if (asset.encrypted() == encrypt_picture() && video_is_reusable(dcp, overlaps)) {
 						reusable.push_back(asset);
 					}
 					break;
 				case DCPAsset::Type::AUDIO:
-					if (dcp->sound_encrypted() == encrypt_sound() && audio_is_reusable(dcp, overlaps)) {
+					if (asset.encrypted() == encrypt_sound() && audio_is_reusable(dcp, overlaps)) {
 						reusable.push_back(asset);
 					}
 					break;
@@ -2917,7 +2917,7 @@ Film::reusable_dcp_assets() const
 					}
 					break;
 				case DCPAsset::Type::TEXT:
-					if (dcp->text_encrypted() == encrypt_text() && text_is_reusable(dcp, overlaps)) {
+					if (asset.encrypted() == encrypt_text() && text_is_reusable(dcp, overlaps)) {
 						reusable.push_back(asset);
 					}
 					break;
