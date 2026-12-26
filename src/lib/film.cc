@@ -2912,7 +2912,8 @@ Film::reusable_dcp_assets() const
 					}
 					break;
 				case DCPAsset::Type::ATMOS:
-					if (atmos_is_reusable(dcp, overlaps)) {
+					/* DCPContent::encrypted() does not look at Atmos, so we must check the asset too */
+					if (!asset.encrypted() && atmos_is_reusable(dcp, overlaps)) {
 						reusable.push_back(asset);
 					}
 					break;
