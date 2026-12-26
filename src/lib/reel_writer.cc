@@ -200,7 +200,7 @@ ReelWriter::setup_video(vector<DCPAsset> const& reusable_assets, shared_ptr<Job>
 			}
 		} else {
 			DCPOMATIC_ASSERT(existing_asset_filename);
-			auto new_asset_filename = reuse_existing_asset(DCPAsset(DCPAsset::Type::VIDEO, *existing_asset_filename, period), job);
+			auto new_asset_filename = reuse_existing_asset(DCPAsset(DCPAsset::Type::VIDEO, *existing_asset_filename, period, film()->encrypt_picture()), job);
 			if (new_asset_filename != *existing_asset_filename) {
 				remembered_assets.push_back(RememberedAsset(new_asset_filename.filename(), period, film()->video_identifier()));
 				film()->write_remembered_assets(remembered_assets);
@@ -352,6 +352,11 @@ ReelWriter::check_existing_picture_asset(boost::filesystem::path asset)
 	int const n = (dcp::filesystem::file_size(_info_file.path()) / J2KFrameInfo::size_on_disk()) - 1;
 	LOG_GENERAL("The last FI is {}; info file is {}, info size {}", n, dcp::filesystem::file_size(_info_file.path()), J2KFrameInfo::size_on_disk())
 
+	if (n < 0) {
+		/* No frame info was written: either we stopped very early or this is MPEG2 */
+		return 0;
+	}
+
 	Frame first_nonexistent_frame;
 	if (film()->three_d()) {
 		/* Start looking at the last left frame */
@@ -415,6 +420,11 @@ ReelWriter::write(shared_ptr<const dcp::AtmosFrame> atmos, AtmosMetadata metadat
 void
 ReelWriter::write(shared_ptr<dcp::MonoMPEG2PictureFrame> image)
 {
+	if (!_mpeg2_picture_asset_writer) {
+		/* We're not writing any data */
+		return;
+	}
+
 	_mpeg2_picture_asset_writer->write(image->data(), image->size());
 }
 

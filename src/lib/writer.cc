@@ -184,7 +184,8 @@ Writer::write(shared_ptr<dcp::MonoMPEG2PictureFrame> image, Frame frame)
 bool
 Writer::can_repeat(Frame frame) const
 {
-	return frame > _reels[video_reel(frame)].start();
+	/* If we fake-wrote the previous frame we don't have its data, so it can't be repeated */
+	return frame > _reels[video_reel(frame)].start() && !can_fake_write(frame - 1);
 }
 
 

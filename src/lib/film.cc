@@ -260,9 +260,12 @@ Film::video_identifier() const
 		+ "_" + fmt::to_string(_video_frame_rate)
 		+ "_" + fmt::to_string(video_bit_rate(video_encoding()));
 
-	if (encrypted()) {
-		/* This is insecure but hey, the key is in plaintext in metadata.xml */
-		s += "_E" + _key.hex();
+	if (encrypt_picture()) {
+		/* This is insecure but hey, the key is in plaintext in metadata.xml.
+		 * Note that this tag used to be _E, and was used when anything in the DCP was
+		 * encrypted, so there may be unencrypted picture assets remembered with that tag.
+		 */
+		s += "_EP" + _key.hex();
 	} else {
 		s += "_P";
 	}
@@ -2899,22 +2902,23 @@ Film::reusable_dcp_assets() const
 				auto overlaps = overlapping_content(asset.period());
 				switch (asset.type()) {
 				case DCPAsset::Type::VIDEO:
-					if (video_is_reusable(dcp, overlaps)) {
+					if (asset.encrypted() == encrypt_picture() && video_is_reusable(dcp, overlaps)) {
 						reusable.push_back(asset);
 					}
 					break;
 				case DCPAsset::Type::AUDIO:
-					if (audio_is_reusable(dcp, overlaps)) {
+					if (asset.encrypted() == encrypt_sound() && audio_is_reusable(dcp, overlaps)) {
 						reusable.push_back(asset);
 					}
 					break;
 				case DCPAsset::Type::ATMOS:
-					if (atmos_is_reusable(dcp, overlaps)) {
+					/* DCPContent::encrypted() does not look at Atmos, so we must check the asset too */
+					if (!asset.encrypted() && atmos_is_reusable(dcp, overlaps)) {
 						reusable.push_back(asset);
 					}
 					break;
 				case DCPAsset::Type::TEXT:
-					if (text_is_reusable(dcp, overlaps)) {
+					if (asset.encrypted() == encrypt_text() && text_is_reusable(dcp, overlaps)) {
 						reusable.push_back(asset);
 					}
 					break;

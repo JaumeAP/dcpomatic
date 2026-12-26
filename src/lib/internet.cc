@@ -84,6 +84,23 @@ ls_url(string url)
 }
 
 
+/** @return URL without any user name and password that it contains */
+static
+string
+without_login(string url)
+{
+	auto const scheme = url.find("://");
+	/* The password may contain unescaped / and @, so take the last @ in the whole URL, even though
+	 * that also cuts a URL which has an @ in its path.
+	 */
+	auto const login = url.rfind('@');
+	if (scheme == string::npos || login == string::npos) {
+		return url;
+	}
+	return url.substr(0, scheme + 3) + url.substr(login + 1);
+}
+
+
 static size_t
 get_from_url_data(void* buffer, size_t size, size_t nmemb, void* stream)
 {
@@ -121,13 +138,16 @@ get_from_url(string url, bool pasv, bool skip_pasv_ip, ScopedTemporary& temp)
 	f.close();
 	curl_easy_cleanup(curl);
 	if (cr != CURLE_OK) {
-		return fmt::format(_("Download failed ({} error {})"), url, (int) cr);
+		return fmt::format(_("Download failed ({} error {})"), without_login(url), (int) cr);
 	}
 
 	return {};
 }
 
 
+/** @param load Function passed a (temporary) filesystem path of the downloaded file, and the URL
+ *  without any user name and password.
+ */
 optional<string>
 get_from_url(string url, bool pasv, bool skip_pasv_ip, function<optional<string> (boost::filesystem::path, string)> load)
 {
@@ -136,13 +156,14 @@ get_from_url(string url, bool pasv, bool skip_pasv_ip, function<optional<string>
 	if (e) {
 		return e;
 	}
-	return load(temp.path(), url);
+	return load(temp.path(), without_login(url));
 }
 
 
 /** @param url URL of ZIP file.
  *  @param file Filename within ZIP file.
- *  @param load Function passed a (temporary) filesystem path of the unpacked file.
+ *  @param load Function passed a (temporary) filesystem path of the unpacked file, and the URL
+ *  without any user name and password.
  */
 optional<string>
 get_from_zip_url(string url, string file, bool pasv, bool skip_pasv_ip, function<optional<string> (boost::filesystem::path, string)> load)
@@ -201,5 +222,5 @@ get_from_zip_url(string url, string file, bool pasv, bool skip_pasv_ip, function
 	zip_close(zip);
 	f.close();
 
-	return load(temp_cert.path(), url);
+	return load(temp_cert.path(), without_login(url));
 }
