@@ -277,7 +277,9 @@ void
 DCPDecoder::emit_black(ContentTime time, dcp::Size size)
 {
 	if (!_black_image) {
-		_black_image = make_shared<Image>(AV_PIX_FMT_RGB24, size, Image::Alignment::PADDED);
+		/* Use the same format as the DCP's pictures, since like them this image will have no colour conversion */
+		auto const mpeg2 = _dcp_content->video_encoding() == VideoEncoding::MPEG2;
+		_black_image = make_shared<Image>(mpeg2 ? AV_PIX_FMT_YUV420P : AV_PIX_FMT_XYZ12LE, size, Image::Alignment::PADDED);
 		_black_image->make_black();
 	}
 

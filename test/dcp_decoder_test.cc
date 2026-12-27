@@ -34,6 +34,7 @@
 #include "lib/dcp_decoder.h"
 #include "lib/examine_content_job.h"
 #include "lib/film.h"
+#include "lib/image_proxy.h"
 #include "lib/job_manager.h"
 #include "lib/piece.h"
 #include "lib/player.h"
@@ -292,6 +293,10 @@ BOOST_AUTO_TEST_CASE(dcp_decoder_3d_reel_without_picture_test)
 	decoder.video->Data.connect([&frames](ContentVideo data) {
 		BOOST_CHECK(data.time == ContentTime::from_frames(frames / 2, 24));
 		BOOST_CHECK(data.eyes == ((frames % 2) ? Eyes::RIGHT : Eyes::LEFT));
+		if (frames >= 48 * 2 && frames < 2 * 48 * 2) {
+			/* The black must be XYZ like the DCP's pictures, or any text burnt into it will have the wrong colours */
+			BOOST_CHECK(data.image->image(Image::Alignment::PADDED).image->pixel_format() == AV_PIX_FMT_XYZ12LE);
+		}
 		++frames;
 	});
 	while (!decoder.pass()) {}
