@@ -329,6 +329,8 @@ private:
 	 *  just use the only CPL.
 	 */
 	boost::optional<std::string> _cpl;
+	/** ID of the last CPL that examine() accepted; what we know about the DCP is for this one */
+	boost::optional<std::string> _examined_cpl;
 	/** List of the lengths of the reels in this DCP */
 	std::list<int64_t> _reel_lengths;
 	std::map<dcp::Marker, dcpomatic::ContentTime> _markers;

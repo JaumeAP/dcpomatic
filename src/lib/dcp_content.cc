@@ -167,6 +167,7 @@ DCPContent::DCPContent(cxml::ConstNodePtr node, boost::optional<boost::filesyste
 	if (!_cpl && !_cpls.empty()) {
 		_cpl = _cpls.front();
 	}
+	_examined_cpl = _cpl;
 	for (auto i: node->node_children("ReelLength")) {
 		_reel_lengths.push_back(raw_convert<int64_t>(i->content()));
 	}
@@ -289,9 +290,18 @@ DCPContent::examine(shared_ptr<Job> job, bool tolerant)
 	if (job) {
 		job->set_progress_unknown();
 	}
-	Content::examine(job, tolerant);
 
-	auto examiner = make_shared<DCPExaminer>(shared_from_this(), tolerant);
+	shared_ptr<DCPExaminer> examiner;
+	try {
+		Content::examine(job, tolerant);
+		examiner = make_shared<DCPExaminer>(shared_from_this(), tolerant);
+	} catch (...) {
+		/* If we were changing to another CPL, go back to the one that we had */
+		if (_examined_cpl && _examined_cpl != _cpl) {
+			set_cpl(*_examined_cpl);
+		}
+		throw;
+	}
 
 	if (examiner->has_video()) {
 		{
@@ -312,6 +322,10 @@ DCPContent::examine(shared_ptr<Job> job, bool tolerant)
 		audio->set_stream(
 			make_shared<AudioStream>(examiner->audio_frame_rate(), examiner->audio_length(), examiner->audio_channels(), 24)
 		);
+	} else {
+		/* We may have had audio from another CPL */
+		boost::mutex::scoped_lock lm(_mutex);
+		audio.reset();
 	}
 
 	if (examiner->has_atmos()) {
@@ -374,6 +388,7 @@ DCPContent::examine(shared_ptr<Job> job, bool tolerant)
 		_content_kind = examiner->content_kind();
 		_cpls = examiner->cpls();
 		_cpl = examiner->cpl();
+		_examined_cpl = _cpl;
 		_reel_lengths = examiner->reel_lengths();
 		_markers = examiner->markers();
 		_ratings = examiner->ratings();
@@ -654,6 +669,14 @@ DCPContent::add_ov(boost::filesystem::path ov)
 bool
 DCPContent::can_be_played() const
 {
+	{
+		boost::mutex::scoped_lock lm(_mutex);
+		/* After set_cpl() what we know is about another CPL until examine() has accepted the new one */
+		if (!video || _cpl != _examined_cpl) {
+			return false;
+		}
+	}
+
 	return !needs_kdm() && !needs_assets();
 }
 

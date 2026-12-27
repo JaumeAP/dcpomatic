@@ -75,8 +75,8 @@ make_dcp(shared_ptr<Film> film, TranscodeJob::ChangedBehaviour behaviour)
 		if (dcp && dcp->needs_assets()) {
 			throw runtime_error(_("Some of your content needs an OV"));
 		}
-		if (dcp && !dcp->video) {
-			throw runtime_error(_("Some of your content is a DCP with no picture"));
+		if (dcp && !dcp->can_be_played()) {
+			throw runtime_error(_("Some of your content is a DCP that cannot be used"));
 		}
 	}
 

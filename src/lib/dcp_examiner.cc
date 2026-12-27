@@ -144,7 +144,7 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant)
 	int reel_index = 0;
 	dcpomatic::ContentTime reel_time;
 
-	/* A DCP with nothing but text can be examined, though DCPDecoder and make_dcp() will not use it.
+	/* A DCP with nothing but text can be examined, though not played or used to make another DCP.
 	 * One with no sound at all is fine.
 	 */
 	auto const reels = selected_cpl->reels();
