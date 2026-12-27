@@ -476,6 +476,26 @@ dump_dkdm_group(shared_ptr<DKDMGroup> group, int indent, std::function<void (str
 
 
 static
+bool
+is_number(string const& text)
+{
+	return !text.empty() && std::all_of(text.begin(), text.end(), [](char c) { return isdigit(c); });
+}
+
+
+/** @param text Email addresses separated by commas, with or without spaces around them */
+static
+vector<string>
+emails_from_string(string const& text)
+{
+	vector<string> emails;
+	boost::split(emails, text, boost::is_any_of(", "), boost::token_compress_on);
+	emails.erase(std::remove(emails.begin(), emails.end(), ""), emails.end());
+	return emails;
+}
+
+
+static
 dcp::UTCOffset
 utc_offset_from_string(string text)
 {
@@ -494,10 +514,7 @@ utc_offset_from_string(string text)
 		minute_text = text.substr(colon + 1);
 	}
 
-	auto is_number = [](string t, size_t max_length) {
-		return !t.empty() && t.length() <= max_length && std::all_of(t.begin(), t.end(), [](char c) { return isdigit(c); });
-	};
-	if (!is_number(hour_text, 2) || !is_number(minute_text, 2)) {
+	if (!is_number(hour_text) || hour_text.length() > 2 || !is_number(minute_text) || minute_text.length() > 2) {
 		throw bad;
 	}
 
@@ -638,7 +655,7 @@ try
 			{ 0, 0, 0, 0 }
 		};
 
-		int c = getopt_long(argc, argv, "ho:K:Z:f:t:d:F:pae::zvc:S:C:T:E:G:HM:N:U:R:W:X", long_options, &option_index);
+		int c = getopt_long(argc, argv, "ho:K:Z:f:t:d:F:pa::ezvc:S:C:T:E:G:H:M:N:U:R:W:X", long_options, &option_index);
 
 		if (c == -1) {
 			break;
@@ -684,7 +701,8 @@ try
 			break;
 		case 'a':
 			disable_forensic_marking_audio = 0;
-			if (optarg == 0 && argv[optind] != 0 && argv[optind][0] != '-') {
+			/* Take the next argument only if it is a number, as otherwise it is the film, CPL ID or DKDM */
+			if (optarg == 0 && argv[optind] != 0 && is_number(argv[optind])) {
 				disable_forensic_marking_audio = atoi(argv[optind++]);
 			} else if (optarg) {
 				disable_forensic_marking_audio = atoi(optarg);
@@ -853,11 +871,7 @@ try
 		if (cinema_with_name(cinemas, *cinema_name)) {
 			throw KDMCLIError(fmt::format("there is already a cinema called {}", *cinema_name));
 		}
-		vector<string> emails;
-		if (!cinema_emails.empty()) {
-			boost::split(emails, cinema_emails, boost::is_any_of(","));
-		}
-		cinemas.add_cinema(Cinema(*cinema_name, emails, cinema_notes, utc_offset_from_string(cinema_utc_offset)));
+		cinemas.add_cinema(Cinema(*cinema_name, emails_from_string(cinema_emails), cinema_notes, utc_offset_from_string(cinema_utc_offset)));
 		out(fmt::format("Added cinema {}", *cinema_name));
 		return {};
 	}
@@ -909,10 +923,7 @@ try
 			changed.name = *new_name;
 		}
 		if (emails_given) {
-			changed.emails.clear();
-			if (!cinema_emails.empty()) {
-				boost::split(changed.emails, cinema_emails, boost::is_any_of(","));
-			}
+			changed.emails = emails_from_string(cinema_emails);
 		}
 		if (notes_given) {
 			changed.notes = cinema_notes;
