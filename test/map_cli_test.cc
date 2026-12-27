@@ -619,4 +619,8 @@ BOOST_AUTO_TEST_CASE(map_help)
 	BOOST_CHECK(!error);
 	BOOST_REQUIRE(!output.empty());
 	BOOST_CHECK(boost::starts_with(output[0], "Syntax: map_cli [OPTION]"));
+	for (auto const& line: output) {
+		/* There is no such option */
+		BOOST_CHECK(line.find("--version") == string::npos);
+	}
 }
