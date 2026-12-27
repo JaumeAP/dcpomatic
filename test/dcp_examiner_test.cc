@@ -34,6 +34,7 @@
 #include <dcp/dcp.h>
 #include <dcp/reel.h>
 #include <dcp/reel_atmos_asset.h>
+#include <dcp/reel_markers_asset.h>
 #include <dcp/types.h>
 #include <boost/test/unit_test.hpp>
 #include <set>
@@ -173,4 +174,27 @@ BOOST_AUTO_TEST_CASE(dcp_examiner_atmos_only_reel_test)
 	BOOST_CHECK(examiner.has_atmos());
 	BOOST_REQUIRE_EQUAL(examiner.reel_lengths().size(), 1U);
 	BOOST_CHECK_EQUAL(examiner.reel_lengths().front(), asset->intrinsic_duration());
+}
+
+
+/** A reel with nothing but markers takes its length from them */
+BOOST_AUTO_TEST_CASE(dcp_examiner_markers_only_reel_test)
+{
+	boost::filesystem::path const dir = "build/test/dcp_examiner_markers_only_reel_test";
+	boost::filesystem::remove_all(dir);
+	boost::filesystem::create_directories(dir);
+
+	auto markers = make_shared<dcp::ReelMarkersAsset>(dcp::Fraction(24, 1));
+	markers->set(dcp::Marker::FFOC, dcp::Time(0, 0, 1, 0, 24));
+	auto reel = make_shared<dcp::Reel>();
+	reel->add(markers);
+	auto cpl = make_shared<dcp::CPL>("Markers only", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
+	cpl->add(reel);
+	dcp::DCP dcp(dir);
+	dcp.add(cpl);
+	dcp.write_xml();
+
+	DCPExaminer examiner(make_shared<DCPContent>(dir), false);
+	BOOST_REQUIRE_EQUAL(examiner.reel_lengths().size(), 1U);
+	BOOST_CHECK_EQUAL(examiner.reel_lengths().front(), markers->actual_duration());
 }
