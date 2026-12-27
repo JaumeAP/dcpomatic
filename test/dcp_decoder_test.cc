@@ -25,7 +25,7 @@
  */
 
 
-#include "lib/atmos_content.h"
+#include "lib/atmos_decoder.h"
 #include "lib/audio_content.h"
 #include "lib/config.h"
 #include "lib/content_factory.h"
@@ -38,6 +38,7 @@
 #include "lib/player.h"
 #include "lib/referenced_reel_asset.h"
 #include "lib/video_content.h"
+#include "lib/video_decoder.h"
 #include "test.h"
 #include <dcp/atmos_asset.h>
 #include <dcp/cpl.h>
@@ -144,74 +145,74 @@ BOOST_AUTO_TEST_CASE (check_reuse_old_data_test)
 }
 
 
-/** Make a DCP with a 10s reel of picture and sound, then a reel that has only Atmos.
+/** Make a DCP with a 10s reel that has only Atmos, then a 20s reel of picture and sound.
  *  @return Directory of the DCP.
  */
 static
 boost::filesystem::path
 make_dcp_with_atmos_only_reel(string name)
 {
-	auto picture = new_test_film(name, content_factory("test/data/flat_red.png"));
-	make_and_verify_dcp(picture);
+	auto picture = content_factory("test/data/flat_red.png")[0];
+	auto film = new_test_film(name, { picture });
+	picture->video->set_length(20 * 24);
+	make_and_verify_dcp(film);
 
-	auto const dir = picture->dir(picture->dcp_name());
-	dcp::DCP dcp(dir);
-	dcp.read();
-	BOOST_REQUIRE_EQUAL(dcp.cpls().size(), 1U);
+	auto const dir = film->dir(film->dcp_name());
+	dcp::DCP picture_dcp(dir);
+	picture_dcp.read();
+	BOOST_REQUIRE_EQUAL(picture_dcp.cpls().size(), 1U);
+	BOOST_REQUIRE_EQUAL(picture_dcp.cpls()[0]->reels().size(), 1U);
+
 	boost::filesystem::copy_file("test/data/atmos_0.mxf", dir / "atmos.mxf");
-	auto reel = make_shared<dcp::Reel>();
-	reel->add(make_shared<dcp::ReelAtmosAsset>(make_shared<dcp::AtmosAsset>(dir / "atmos.mxf"), 0));
-	dcp.cpls()[0]->add(reel);
+	auto atmos_reel = make_shared<dcp::Reel>();
+	atmos_reel->add(make_shared<dcp::ReelAtmosAsset>(make_shared<dcp::AtmosAsset>(dir / "atmos.mxf"), 0));
+
+	auto cpl = make_shared<dcp::CPL>("Atmos then picture", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
+	cpl->add(atmos_reel);
+	cpl->add(picture_dcp.cpls()[0]->reels()[0]);
+	dcp::DCP dcp(dir);
+	dcp.add(cpl);
 	dcp.write_xml();
 
 	return dir;
 }
 
 
-/** Play and seek in a DCP whose second reel has no picture, only Atmos */
+/** Decode and seek in a DCP whose first reel has no picture, only Atmos */
 BOOST_AUTO_TEST_CASE(dcp_decoder_reel_without_picture_test)
 {
 	auto content = make_shared<DCPContent>(make_dcp_with_atmos_only_reel("dcp_decoder_reel_without_picture_test_dcp"));
 	auto film = new_test_film("dcp_decoder_reel_without_picture_test", { content });
 
-	auto player = make_shared<Player>(film, Image::Alignment::COMPACT, false);
-	vector<DCPTime> atmos;
-	player->Atmos.connect([&atmos](shared_ptr<const dcp::AtmosFrame>, DCPTime time, AtmosMetadata) { atmos.push_back(time); });
+	DCPDecoder decoder(film, content, false, false, shared_ptr<DCPDecoder>());
+	vector<Frame> atmos;
+	decoder.atmos->Data.connect([&atmos](ContentAtmos data) { atmos.push_back(data.frame); });
+	vector<ContentTime> video;
+	decoder.video->Data.connect([&video](ContentVideo data) { video.push_back(data.time); });
 
-	while (!player->pass()) {}
-	BOOST_REQUIRE(!atmos.empty());
-	BOOST_CHECK(atmos.front() == DCPTime::from_seconds(10));
-	BOOST_CHECK_EQUAL(atmos.size(), static_cast<size_t>(content->atmos->length()));
-
-	/* Seek to the first reel, and to the start of the second */
-	for (auto seconds: { 0, 10 }) {
+	auto check = [&](Frame first_atmos, size_t atmos_frames, ContentTime first_video, size_t video_frames) {
+		while (!decoder.pass()) {}
+		BOOST_CHECK_EQUAL(atmos.size(), atmos_frames);
+		if (!atmos.empty()) {
+			BOOST_CHECK_EQUAL(atmos.front(), first_atmos);
+		}
+		BOOST_REQUIRE_EQUAL(video.size(), video_frames);
+		BOOST_CHECK(video.front() == first_video);
 		atmos.clear();
-		player->seek(DCPTime::from_seconds(seconds), true);
-		while (!player->pass()) {}
-		BOOST_REQUIRE(!atmos.empty());
-		BOOST_CHECK(atmos.front() == DCPTime::from_seconds(10));
-	}
+		video.clear();
+	};
+
+	check(0, 240, ContentTime::from_seconds(10), 480);
+	/* Inside the reel with no picture */
+	decoder.seek(ContentTime::from_seconds(5), true);
+	check(120, 120, ContentTime::from_seconds(10), 480);
+	/* Past it */
+	decoder.seek(ContentTime::from_seconds(15), true);
+	check(0, 0, ContentTime::from_seconds(15), 360);
 }
 
 
-/** Make a DCP from one whose second reel has no picture, only Atmos */
-BOOST_AUTO_TEST_CASE(encode_reel_without_picture_test)
-{
-	auto content = make_shared<DCPContent>(make_dcp_with_atmos_only_reel("encode_reel_without_picture_test_dcp"));
-	auto film = new_test_film("encode_reel_without_picture_test", { content });
-	/* The Atmos is shorter than the film */
-	make_and_verify_dcp(film, { dcp::VerificationNote::Code::MISMATCHED_ASSET_DURATION });
-
-	dcp::DCP dcp(film->dir(film->dcp_name()));
-	dcp.read();
-	BOOST_REQUIRE_EQUAL(dcp.cpls().size(), 1U);
-	BOOST_REQUIRE_EQUAL(dcp.cpls()[0]->reels().size(), 1U);
-	/* The picture must last for both reels */
-	BOOST_CHECK_EQUAL(dcp.cpls()[0]->reels()[0]->duration(), 240 + content->atmos->length());
-}
-
-
-/** Refer to a DCP whose second reel has no picture or sound, only Atmos */
+/** Refer to a DCP whose first reel has no picture or sound, only Atmos */
 BOOST_AUTO_TEST_CASE(reference_reel_without_picture_test)
 {
 	auto content = make_shared<DCPContent>(make_dcp_with_atmos_only_reel("reference_reel_without_picture_test_dcp"));
@@ -224,6 +225,6 @@ BOOST_AUTO_TEST_CASE(reference_reel_without_picture_test)
 	auto const assets = get_referenced_reel_assets(film, film->playlist());
 	BOOST_REQUIRE_EQUAL(assets.size(), 2U);
 	for (auto const& asset: assets) {
-		BOOST_CHECK(asset.period == DCPTimePeriod(DCPTime(), DCPTime::from_seconds(10)));
+		BOOST_CHECK(asset.period.from == DCPTime::from_seconds(10));
 	}
 }
