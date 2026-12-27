@@ -54,7 +54,7 @@ using boost::optional;
 static void
 help(std::function<void (string)> out)
 {
-	out(fmt::format("Syntax: {} [OPTION} <cpl-file|ID> [<cpl-file|ID> ... ]", program_name));
+	out(fmt::format("Syntax: {} [OPTION] <cpl-file|ID> [<cpl-file|ID> ... ]", program_name));
 	out("  -V, --version    show libdcp version");
 	out("  -h, --help       show this help");
 	out("  -o, --output     output directory");
@@ -69,6 +69,8 @@ help(std::function<void (string)> out)
 optional<string>
 map_cli(int argc, char* argv[], std::function<void (string)> out)
 {
+	program_name = argv[0];
+
 	optional<boost::filesystem::path> output_dir;
 	bool hard_link = false;
 	bool soft_link = false;
@@ -124,8 +126,6 @@ map_cli(int argc, char* argv[], std::function<void (string)> out)
 			break;
 		}
 	}
-
-	program_name = argv[0];
 
 	if (argc <= optind) {
 		help(out);
