@@ -539,6 +539,9 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 		while (fscanf(f.get(), "%255s", buffer) == 1) {
 			servers.push_back(buffer);
 		}
+		if (f.error()) {
+			return fmt::format("Could not read servers list file {}\n", f.path().string());
+		}
 		Config::instance()->set_servers(servers);
 	}
 

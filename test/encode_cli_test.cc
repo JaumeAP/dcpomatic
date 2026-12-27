@@ -326,7 +326,7 @@ BOOST_AUTO_TEST_CASE(encode_cli_servers_file_with_long_name)
 }
 
 
-/** Giving a directory with --servers must not make the program loop for ever */
+/** Giving a directory with --servers must give an error, not loop for ever */
 BOOST_AUTO_TEST_CASE(encode_cli_servers_is_a_directory)
 {
 	boost::filesystem::path const dir = "build/encode_cli_servers_is_a_directory";
@@ -335,8 +335,8 @@ BOOST_AUTO_TEST_CASE(encode_cli_servers_is_a_directory)
 	ConfigRestorer cr(dir);
 
 	vector<string> output;
-	run({"cli", "--servers", dir.string()}, output);
-	BOOST_CHECK(Config::instance()->servers().empty());
+	auto error = run({"cli", "--servers", dir.string()}, output);
+	BOOST_CHECK(error);
 }
 
 
