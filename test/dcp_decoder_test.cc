@@ -34,9 +34,13 @@
 #include "lib/job_manager.h"
 #include "lib/piece.h"
 #include "lib/player.h"
+#include "lib/video_content.h"
 #include "test.h"
+#include <dcp/atmos_asset.h>
 #include <dcp/cpl.h>
 #include <dcp/dcp.h>
+#include <dcp/reel.h>
+#include <dcp/reel_atmos_asset.h>
 #include <boost/test/unit_test.hpp>
 #include <iostream>
 
@@ -133,4 +137,37 @@ BOOST_AUTO_TEST_CASE (check_reuse_old_data_test)
 	decoder = std::dynamic_pointer_cast<DCPDecoder>(player->_pieces.front()->decoder);
 	BOOST_REQUIRE (decoder);
 	BOOST_REQUIRE (reels != decoder->reels());
+}
+
+
+/** Play and seek in a DCP whose second reel has no picture, only Atmos */
+BOOST_AUTO_TEST_CASE(dcp_decoder_reel_without_picture_test)
+{
+	auto picture = new_test_film("dcp_decoder_reel_without_picture_test_picture", content_factory("test/data/flat_red.png"));
+	make_and_verify_dcp(picture);
+
+	auto const dir = picture->dir(picture->dcp_name());
+	dcp::DCP dcp(dir);
+	dcp.read();
+	BOOST_REQUIRE_EQUAL(dcp.cpls().size(), 1U);
+	boost::filesystem::copy_file("test/data/atmos_0.mxf", dir / "atmos.mxf");
+	auto reel = make_shared<dcp::Reel>();
+	reel->add(make_shared<dcp::ReelAtmosAsset>(make_shared<dcp::AtmosAsset>(dir / "atmos.mxf"), 0));
+	dcp.cpls()[0]->add(reel);
+	dcp.write_xml();
+
+	/* A longer piece of content makes the player go on past the end of the DCP's first reel */
+	auto content = make_shared<DCPContent>(dir);
+	auto longer = content_factory("test/data/flat_red.png")[0];
+	auto film = new_test_film("dcp_decoder_reel_without_picture_test", { content, longer });
+	longer->video->set_length(20 * 24);
+	longer->set_position(film, dcpomatic::DCPTime());
+
+	auto player = make_shared<Player>(film, Image::Alignment::COMPACT, false);
+	while (!player->pass()) {}
+
+	for (auto seconds: { 11, 0, 15 }) {
+		player->seek(dcpomatic::DCPTime::from_seconds(seconds), true);
+		for (int i = 0; i < 48 && !player->pass(); ++i) {}
+	}
 }
