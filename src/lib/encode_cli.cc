@@ -78,8 +78,8 @@ help(function <void (string)> out)
 	out("  make-dcp <FILM>                   make DCP from the given film; default if no other command is specified\n");
 	out(variant::insert_dcpomatic("  list-servers                      display a list of encoding servers that {} can use (until Ctrl-C)\n"));
 	out("  dump <FILM>                       show a summary of the film's settings\n");
-#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_OSX)
 	out("  convert-screen-db <in> <out>      convert a given XML screen database to SQLite\n");
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_GAIL) || defined(DCPOMATIC_OSX)
 	out("  config-params                     list the parameters that can be set with `config`\n");
 	out("  config <PARAMETER> <VALUE>        set a DCP-o-matic configuration value\n");
 #endif
@@ -417,8 +417,8 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 	vector<string> commands = {
 		"make-dcp",
 		"list-servers",
-#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_OSX)
 		"dump",
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_GAIL) || defined(DCPOMATIC_OSX)
 		"config-params",
 		"config",
 #endif
@@ -438,7 +438,7 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 		}
 	}
 
-#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_OSX)
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_GAIL) || defined(DCPOMATIC_OSX)
 	if (command == "config-params") {
 		out("Configurable parameters:\n\n");
 		out("  enable-gpu             use a GPU for encoding (1 to enable, 0 to disable)\n");
@@ -520,7 +520,7 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 			CinemaList cinemas(output);
 			cinemas.read_legacy_file(input);
 		} else {
-			return fmt::format("Missing parameter: use {} config <input-xml-file> <output-sqlite3-file>", program_name);
+			return fmt::format("Missing parameter: use {} convert-screen-db <input-xml-file> <output-sqlite3-file>", program_name);
 		}
 		return {};
 	}
@@ -536,8 +536,8 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 		}
 		vector<string> servers;
 		while (!f.eof()) {
-			char buffer[128];
-			if (fscanf(f.get(), "%s.127", buffer) == 1) {
+			char buffer[256];
+			if (fscanf(f.get(), "%255s", buffer) == 1) {
 				servers.push_back(buffer);
 			}
 		}
