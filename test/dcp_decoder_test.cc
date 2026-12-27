@@ -25,6 +25,8 @@
  */
 
 
+#include "lib/atmos_content.h"
+#include "lib/audio_content.h"
 #include "lib/config.h"
 #include "lib/content_factory.h"
 #include "lib/dcp_content.h"
@@ -34,6 +36,7 @@
 #include "lib/job_manager.h"
 #include "lib/piece.h"
 #include "lib/player.h"
+#include "lib/referenced_reel_asset.h"
 #include "lib/video_content.h"
 #include "test.h"
 #include <dcp/atmos_asset.h>
@@ -50,6 +53,7 @@ using std::make_shared;
 using std::shared_ptr;
 using std::string;
 using std::vector;
+using namespace dcpomatic;
 
 
 /* Check that DCPDecoder reuses old data when it should */
@@ -140,10 +144,14 @@ BOOST_AUTO_TEST_CASE (check_reuse_old_data_test)
 }
 
 
-/** Play and seek in a DCP whose second reel has no picture, only Atmos */
-BOOST_AUTO_TEST_CASE(dcp_decoder_reel_without_picture_test)
+/** Make a DCP with a 10s reel of picture and sound, then a reel that has only Atmos.
+ *  @return Directory of the DCP.
+ */
+static
+boost::filesystem::path
+make_dcp_with_atmos_only_reel(string name)
 {
-	auto picture = new_test_film("dcp_decoder_reel_without_picture_test_picture", content_factory("test/data/flat_red.png"));
+	auto picture = new_test_film(name, content_factory("test/data/flat_red.png"));
 	make_and_verify_dcp(picture);
 
 	auto const dir = picture->dir(picture->dcp_name());
@@ -156,18 +164,66 @@ BOOST_AUTO_TEST_CASE(dcp_decoder_reel_without_picture_test)
 	dcp.cpls()[0]->add(reel);
 	dcp.write_xml();
 
-	/* A longer piece of content makes the player go on past the end of the DCP's first reel */
-	auto content = make_shared<DCPContent>(dir);
-	auto longer = content_factory("test/data/flat_red.png")[0];
-	auto film = new_test_film("dcp_decoder_reel_without_picture_test", { content, longer });
-	longer->video->set_length(20 * 24);
-	longer->set_position(film, dcpomatic::DCPTime());
+	return dir;
+}
+
+
+/** Play and seek in a DCP whose second reel has no picture, only Atmos */
+BOOST_AUTO_TEST_CASE(dcp_decoder_reel_without_picture_test)
+{
+	auto content = make_shared<DCPContent>(make_dcp_with_atmos_only_reel("dcp_decoder_reel_without_picture_test_dcp"));
+	auto film = new_test_film("dcp_decoder_reel_without_picture_test", { content });
 
 	auto player = make_shared<Player>(film, Image::Alignment::COMPACT, false);
-	while (!player->pass()) {}
+	vector<DCPTime> atmos;
+	player->Atmos.connect([&atmos](shared_ptr<const dcp::AtmosFrame>, DCPTime time, AtmosMetadata) { atmos.push_back(time); });
 
-	for (auto seconds: { 11, 0, 15 }) {
-		player->seek(dcpomatic::DCPTime::from_seconds(seconds), true);
-		for (int i = 0; i < 48 && !player->pass(); ++i) {}
+	while (!player->pass()) {}
+	BOOST_REQUIRE(!atmos.empty());
+	BOOST_CHECK(atmos.front() == DCPTime::from_seconds(10));
+	BOOST_CHECK_EQUAL(atmos.size(), static_cast<size_t>(content->atmos->length()));
+
+	/* Seek to the first reel, and to the start of the second */
+	for (auto seconds: { 0, 10 }) {
+		atmos.clear();
+		player->seek(DCPTime::from_seconds(seconds), true);
+		while (!player->pass()) {}
+		BOOST_REQUIRE(!atmos.empty());
+		BOOST_CHECK(atmos.front() == DCPTime::from_seconds(10));
+	}
+}
+
+
+/** Make a DCP from one whose second reel has no picture, only Atmos */
+BOOST_AUTO_TEST_CASE(encode_reel_without_picture_test)
+{
+	auto content = make_shared<DCPContent>(make_dcp_with_atmos_only_reel("encode_reel_without_picture_test_dcp"));
+	auto film = new_test_film("encode_reel_without_picture_test", { content });
+	/* The Atmos is shorter than the film */
+	make_and_verify_dcp(film, { dcp::VerificationNote::Code::MISMATCHED_ASSET_DURATION });
+
+	dcp::DCP dcp(film->dir(film->dcp_name()));
+	dcp.read();
+	BOOST_REQUIRE_EQUAL(dcp.cpls().size(), 1U);
+	BOOST_REQUIRE_EQUAL(dcp.cpls()[0]->reels().size(), 1U);
+	/* The picture must last for both reels */
+	BOOST_CHECK_EQUAL(dcp.cpls()[0]->reels()[0]->duration(), 240 + content->atmos->length());
+}
+
+
+/** Refer to a DCP whose second reel has no picture or sound, only Atmos */
+BOOST_AUTO_TEST_CASE(reference_reel_without_picture_test)
+{
+	auto content = make_shared<DCPContent>(make_dcp_with_atmos_only_reel("reference_reel_without_picture_test_dcp"));
+	auto film = new_test_film("reference_reel_without_picture_test", { content });
+	film->set_reel_type(ReelType::BY_VIDEO_CONTENT);
+	film->set_audio_channels(content->audio->stream()->channels());
+	content->set_reference_video(true);
+	content->set_reference_audio(true);
+
+	auto const assets = get_referenced_reel_assets(film, film->playlist());
+	BOOST_REQUIRE_EQUAL(assets.size(), 2U);
+	for (auto const& asset: assets) {
+		BOOST_CHECK(asset.period == DCPTimePeriod(DCPTime(), DCPTime::from_seconds(10)));
 	}
 }

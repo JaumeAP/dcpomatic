@@ -37,6 +37,7 @@
 #include "raw_image_proxy.h"
 #include "text_decoder.h"
 #include "util.h"
+#include "video_content.h"
 #include "video_decoder.h"
 #include <dcp/cpl.h>
 #include <dcp/dcp.h>
@@ -368,12 +369,16 @@ DCPDecoder::pass_texts(
 }
 
 
-/** @return Size of the current reel's picture, or of the film's frame if the reel has no picture */
+/** @return Size of the current reel's picture; if it has none, the size of the DCP's video, or of the film's frame */
 dcp::Size
 DCPDecoder::reel_size() const
 {
 	if (auto picture = (*_reel)->main_picture()) {
 		return picture->asset()->size();
+	}
+
+	if (_dcp_content->video && _dcp_content->video->size()) {
+		return *_dcp_content->video->size();
 	}
 
 	return film()->frame_size();
@@ -428,7 +433,7 @@ DCPDecoder::get_readers()
 		_sound_reader->set_check_hmac(false);
 	}
 
-	if ((*_reel)->atmos()) {
+	if (atmos && (*_reel)->atmos()) {
 		auto asset = (*_reel)->atmos()->asset();
 		_atmos_reader = asset->start_read();
 		_atmos_reader->set_check_hmac(false);
