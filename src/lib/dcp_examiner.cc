@@ -319,7 +319,7 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant)
 			asset_determining_length = reel->closed_subtitles().front();
 		} else if (!reel->closed_captions().empty()) {
 			asset_determining_length = reel->closed_captions().front();
-		} else if (!reel->atmos()) {
+		} else if (reel->atmos()) {
 			asset_determining_length = reel->atmos();
 		}
 
