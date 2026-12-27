@@ -8,9 +8,9 @@ The second part is `CLAUDE.md` as it was in `main` at `9b7c54574`, word for word
 
 1. On 2026-12-24 every folder called `build`, `*-build` or `build-*` inside `dcpomatic-carl/`, `dcpomatic-std/` and `dcpomatic-pro/` was deleted, and the ccache was emptied. That includes `dcpomatic-carl/build`, `check-build`, `plus-on-beta-build`, `libdcp-1.11.2-build`, `libdcp-plus-1.11.2-build` and `dcpomatic-std/carl-build`. The prefixes, the `env*.sh` files, `bin/ffprobe`, `ffcmp-carl/` and `sources/` were not touched. `compile_commands.json` at the root of the main checkout points to a deleted file until `dcpomatic-carl/build` is made again.
 1. The environment `dcpomatic-std/upstream-prs/certify/env-2.18` also lost files that are not builds (`share/libtool/build-aux`, `build-aux` of gettext, `libs/*/build` of Boost). Make it again from its `Archives/` before using it.
-1. The links `~/.local/bin/plus-cli`, `plus-kdm`, `plus-create`, `plus-map` and `plus-server` no longer exist. The bundle does: its CLI prints `dcpomatic version e6ee46f78 e6ee46f78b` and `codesign --verify --deep --strict` passes. It is older than `main`.
+1. The links `~/.local/bin/plus-cli`, `plus-kdm`, `plus-create`, `plus-map` and `plus-server` no longer exist. The bundle does (made again on 2026-12-27, see below).
 1. `main` pins `test/data` at `6ba2f21`, as `upstream/v2.19.x` does. `3ca0f15` is the commit of `upstream/main`. The `test/data` of the main checkout is still at `3ca0f15`.
-1. Worktree `dcpomatic-carl/plus-on-beta` is on the branch `reexamine-fix` (`e68e6f8de`), merged into `main` by `9b7c54574`.
+1. Worktree `dcpomatic-carl/plus-on-beta` was on the branch `reexamine-fix` (`e68e6f8de`), merged into `main` by `9b7c54574`; since 2026-12-27 it is detached at `main` (`19539a71e`).
 1. Xcode is 27.3, not 27.2.
 1. `/Users/Claude/Downloads/libdcp-src/build/` does not exist, so the `dcp*` tools of the shared prefix cannot load their libdcp.
 1. Pull requests at `cth103/dcpomatic`: #96, #106, #108, #110, #111, #114, #115 and #116 are open, and none is a draft. #113 is closed. #116 (`reexamine-content-fix`, on `v2.19.x` only) is the fix called "not yet a pull request" below; its branch is at `cd414a839`.
@@ -25,6 +25,11 @@ The second part is `CLAUDE.md` as it was in `main` at `9b7c54574`, word for word
    1. The frames differ slightly from those of `dcpomatic-2.5.4`: frame 325 of `remake_with_subtitle_test` by 1 in some thousands of samples, and by 7 at most. It is byte for byte the Pro's reference, `prophet_frame_325_no_subs_mac_arm64_pro.j2c`. The beta and the standard read the same file name, so `env-v2.19.sh` sets `DCPOMATIC_TEST_PRIVATE` (`run-tests.sh` now respects it) to `dcpomatic-carl/test-private-data-openjpeg-metal`: links to `test-private-data`, but for that frame and for `pillarbox.png`, which is a copy because `create_cli_test` compares its resolved path. A file added to `test-private-data` needs a link there.
    1. With the libraries in trial folders, every case of the suite of the beta (`78251d23c`) and of the Plus (`46002c29e`) passed. With them in the overlays, the cases of the test files that have to do with JPEG 2000 passed: 220 and 335.
 1. `dcpomatic2_cli config` ignores `-c` and writes to the configuration of `HOME`: set `HOME` to a folder of its own for a trial.
+1. The Plus bundle on the Desktop (2026-12-27): made whole from `main` `19539a71e`, built in `plus-on-beta-build` with `env-plus-beta.sh`; its CLI prints `dcpomatic version 19539a71e aab215c1a3`. This replaces what the text below says of its contents.
+   1. `python3 -I dcpomatic-carl/scripts/make_bundle.py <staging folder>` makes it, with the resources of `make_dmg.sh`, every library in `Contents/Frameworks`, an ad hoc signature, and a check for `minos 11.0` and paths of this Mac. It takes `Info.plist` and the list of programs from the bundle on the Desktop, which it does not change: the swap is made by hand.
+   1. Tried with an empty `HOME`: a 4K DCP made with Metal has the same frames as the build's and `dcpverify` gives `DCP verified OK`; the nine window programs start and stay open, but nobody had looked at them yet. Metal is off by default.
+   1. It reads the configuration of 2.18 when there is none of 2.20, and writes to `~/Library/Preferences/com.dcpomatic/2/2.20/`. `cinemas.sqlite3` and `dkdm_recipients.sqlite3`, one folder up, are shared by both versions; their copies end in `.before-plus-2.20-20261227`.
+   1. The previous bundle (`e6ee46f78`) is in `~/Desktop/bundle-backup-before-metal-19539a71e-2026-12-27/`.
 
 # CLAUDE.md at `9b7c54574`
 
