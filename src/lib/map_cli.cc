@@ -105,7 +105,7 @@ map_cli(int argc, char* argv[], std::function<void (string)> out)
 		switch (c) {
 		case 'h':
 			help(out);
-			exit(EXIT_SUCCESS);
+			return {};
 		case 'o':
 			output_dir = optarg;
 			break;
