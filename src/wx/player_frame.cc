@@ -963,24 +963,21 @@ PlayerFrame::view_cpl(wxCommandEvent& ev)
 		--id;
 	}
 
-	optional<string> error;
-
-	_viewer.set_coalesce_player_changes(true);
-	dcp->set_cpl(*i);
 	try {
+		dcp::ScopeGuard sg([this]() {
+			_viewer.set_coalesce_player_changes(false);
+		});
+		_viewer.set_coalesce_player_changes(true);
+		dcp->set_cpl(*i);
 		examine_content();
 	} catch (exception& e) {
-		error = e.what();
-	}
-	_viewer.set_coalesce_player_changes(false);
-
-	if (error) {
-		/* The DCP has gone back to the CPL that it had */
+		/* The DCP is still using the CPL that it had */
 		auto const current = std::find(cpls.begin(), cpls.end(), dcp->cpl().get_value_or(""));
 		if (current != cpls.end()) {
 			_cpl_menu->Check(ID_view_cpl + std::distance(cpls.begin(), current), true);
 		}
-		error_dialog(this, _("Could not load CPL."), std_to_wx(*error));
+		error_dialog(this, _("Could not load CPL."), std_to_wx(e.what()));
+		return;
 	}
 
 	_info->triggered_update();

@@ -44,7 +44,7 @@ class DCPContent;
 class DCPExaminer : public VideoExaminer, public AudioExaminer
 {
 public:
-	DCPExaminer(std::shared_ptr<const DCPContent>, bool tolerant);
+	DCPExaminer(std::shared_ptr<const DCPContent>, bool tolerant, boost::optional<std::string> requested_cpl = boost::none);
 
 	bool has_video() const override {
 		return _has_video;

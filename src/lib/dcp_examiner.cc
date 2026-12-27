@@ -64,17 +64,17 @@ using std::vector;
 using boost::optional;
 
 
-DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant)
+DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant, optional<string> requested_cpl)
 {
 	shared_ptr<dcp::CPL> selected_cpl;
 
 	auto cpls = dcp::find_and_resolve_cpls(content->directories(), tolerant);
 
-	if (content->cpl()) {
+	if (auto const cpl_id = requested_cpl ? requested_cpl : content->cpl()) {
 		/* Use the CPL that was specified, or that the content was using before */
-		auto iter = std::find_if(cpls.begin(), cpls.end(), [content](shared_ptr<dcp::CPL> cpl) { return cpl->id() == content->cpl().get(); });
+		auto iter = std::find_if(cpls.begin(), cpls.end(), [cpl_id](shared_ptr<dcp::CPL> cpl) { return cpl->id() == *cpl_id; });
 		if (iter == cpls.end()) {
-			throw CPLNotFoundError(content->cpl().get());
+			throw CPLNotFoundError(*cpl_id);
 		}
 		selected_cpl = *iter;
 	} else {

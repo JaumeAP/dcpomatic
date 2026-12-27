@@ -21,7 +21,6 @@
 
 #include "lib/audio_content.h"
 #include "lib/audio_mapping.h"
-#include "lib/butler.h"
 #include "lib/constants.h"
 #include "lib/content_factory.h"
 #include "lib/dcp_content.h"
@@ -31,6 +30,7 @@
 #include "lib/image.h"
 #include "lib/make_dcp.h"
 #include "lib/player.h"
+#include "lib/player_video.h"
 #include "lib/ratio.h"
 #include "lib/transcode_job.h"
 #include "lib/video_content.h"
@@ -240,17 +240,17 @@ BOOST_AUTO_TEST_CASE(dcp_examiner_incomplete_reels_test)
 	BOOST_CHECK_EXCEPTION(
 		make_dcp(text_film, TranscodeJob::ChangedBehaviour::IGNORE),
 		std::runtime_error,
-		[](std::runtime_error const& e) { return string(e.what()) == "Some of your content is a DCP that cannot be used"; }
+		[](std::runtime_error const& e) { return string(e.what()) == "Some of your content is a DCP with no picture"; }
 		);
 }
 
 
-/** Change to CPLs that are refused, and to one with no sound, and play for longer than the Butler can buffer */
+/** A DCP carries on using its CPL until another one has been examined and accepted */
 BOOST_AUTO_TEST_CASE(change_cpl_test)
 {
 	auto picture = content_factory("test/data/flat_red.png")[0];
 	auto film = new_test_film("change_cpl_test", { picture });
-	picture->video->set_length(30 * 24);
+	picture->video->set_length(24);
 	make_and_verify_dcp(film);
 
 	auto const dir = film->dir(film->dcp_name());
@@ -275,53 +275,55 @@ BOOST_AUTO_TEST_CASE(change_cpl_test)
 		return cpl->id();
 	};
 
+	auto text = make_shared<dcp::SMPTETextAsset>();
+	text->write(dir / "text.mxf");
+	auto text_only = make_shared<dcp::Reel>();
+	text_only->add(make_shared<dcp::ReelSMPTETextAsset>(dcp::TextType::OPEN_SUBTITLE, text, dcp::Fraction(24, 1), 24, 0));
+
 	auto const good = dcp.cpls()[0]->id();
-	auto const no_picture = add_cpl({sound_only, reel});
-	auto const some_sound = add_cpl({reel, picture_only});
-	auto const no_sound = add_cpl({picture_only});
+	auto const another = add_cpl({reel, reel});
+	auto const refused = vector<string>{
+		add_cpl({sound_only, reel}),
+		add_cpl({reel, picture_only}),
+		add_cpl({picture_only}),
+		add_cpl({text_only})
+	};
 	dcp.write_xml();
 
-	auto play = [film2]() {
-		Player player(film2, Image::Alignment::COMPACT, false);
-		Butler butler(
-			film2,
-			player,
-			AudioMapping(6, 6),
-			6,
-			AV_PIX_FMT_RGB24,
-			VideoRange::FULL,
-			Image::Alignment::PADDED,
-			true,
-			false,
-			Butler::Video::ENABLED,
-			Butler::Audio::ENABLED
-			);
-		vector<float> audio(2000 * 6);
-		for (int i = 0; i < 25 * 24; ++i) {
-			auto const time = dcpomatic::DCPTime::from_frames(i, 24);
-			BOOST_REQUIRE(butler.get_video(Butler::Behaviour::BLOCKING).second == time);
-			butler.rethrow();
-			BOOST_REQUIRE(butler.get_audio(Butler::Behaviour::BLOCKING, audio.data(), 2000) == time);
-			butler.rethrow();
+	int changes = 0;
+	dcp_content->Change.connect([&changes](ChangeType type, int property, bool) {
+		if (type == ChangeType::DONE && property == DCPContentProperty::CPL) {
+			++changes;
 		}
+	});
+
+	auto play = [film2](int frames) {
+		Player player(film2, Image::Alignment::COMPACT, false);
+		int video = 0;
+		player.Video.connect([&video](shared_ptr<PlayerVideo> frame, dcpomatic::DCPTime) {
+			/* It must be from the DCP, not black to fill a gap */
+			BOOST_CHECK(frame->has_j2k());
+			++video;
+		});
+		while (!player.pass()) {}
+		BOOST_CHECK_EQUAL(video, frames);
 	};
 
-	for (auto refused: { no_picture, some_sound }) {
-		dcp_content->set_cpl(refused);
-		BOOST_CHECK(!dcp_content->can_be_played());
-		play();
-		BOOST_CHECK_THROW(make_dcp(film2, TranscodeJob::ChangedBehaviour::IGNORE), std::runtime_error);
-		/* When it is refused we go back to the CPL that we had */
+	for (auto const& id: refused) {
+		dcp_content->set_cpl(id);
+		BOOST_CHECK_EQUAL(dcp_content->cpl().get_value_or(""), good);
+		play(24);
 		BOOST_CHECK_THROW(dcp_content->examine({}, false), DCPError);
 		BOOST_CHECK_EQUAL(dcp_content->cpl().get_value_or(""), good);
-		BOOST_CHECK(dcp_content->can_be_played());
+		play(24);
+		/* The refused CPL has been forgotten */
+		dcp_content->examine({}, false);
+		BOOST_CHECK_EQUAL(dcp_content->cpl().get_value_or(""), good);
 	}
 
-	BOOST_CHECK(dcp_content->audio);
-	dcp_content->set_cpl(no_sound);
+	dcp_content->set_cpl(another);
 	dcp_content->examine({}, false);
-	BOOST_CHECK_EQUAL(dcp_content->cpl().get_value_or(""), no_sound);
-	BOOST_CHECK(dcp_content->can_be_played());
-	BOOST_CHECK(!dcp_content->audio);
-	play();
+	BOOST_CHECK_EQUAL(dcp_content->cpl().get_value_or(""), another);
+	BOOST_CHECK_EQUAL(changes, 1);
+	play(48);
 }
