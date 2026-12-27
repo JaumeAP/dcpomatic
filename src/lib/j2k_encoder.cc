@@ -31,34 +31,30 @@
 #include "encode_server_description.h"
 #include "encode_server_finder.h"
 #include "film.h"
-#include "cpu_j2k_encoder_thread.h"
+#ifdef DCPOMATIC_GAIL
+#include "gail_j2k_encoder_thread.h"
+#endif
 #ifdef DCPOMATIC_GROK
 #include "grok/context.h"
 #include "grok_j2k_encoder_thread.h"
 #endif
-#ifdef DCPOMATIC_GAIL
-#include "gail_j2k_encoder_thread.h"
-#endif
-#include "remote_j2k_encoder_thread.h"
 #include "j2k_encoder.h"
 #include "log.h"
+#include "openjpeg_j2k_encoder_thread.h"
 #include "player_video.h"
+#include "remote_j2k_encoder_thread.h"
 #include "util.h"
 #include "writer.h"
 #include <libcxml/cxml.h>
-#include <iostream>
 
 #include "i18n.h"
 
 
-using std::cout;
 using std::dynamic_pointer_cast;
 using std::exception;
 using std::list;
 using std::make_shared;
 using std::shared_ptr;
-using std::weak_ptr;
-using boost::optional;
 using dcp::Data;
 using namespace dcpomatic;
 
@@ -142,11 +138,25 @@ J2KEncoder::servers_list_changed()
 {
 	auto config = Config::instance();
 
-	auto const cpu = (config->enable_gpu() || config->only_servers_encode()) ? 0 : config->master_encoding_threads();
-	auto const gpu = config->enable_gpu() ? config->master_encoding_threads() : 0;
+	int openjpeg = 0;
+	int gpu = 0;
 
-	LOG_GENERAL("Thread counts from: gpu={}, only_servers={}, master={}", config->enable_gpu() ? "yes" : "no", config->only_servers_encode() ? "yes" : "no", config->master_encoding_threads());
-	remake_threads(cpu, gpu, EncodeServerFinder::instance()->servers());
+	if (config->enable_gpu() && config->gpu_library() == GPULibrary::METAL) {
+		/* Metal (via OpenJPEG) */
+		openjpeg = config->master_encoding_threads();
+	} else if (config->enable_gpu()) {
+		/* Other GPU */
+		gpu = config->master_encoding_threads();
+	} else {
+		openjpeg = config->master_encoding_threads();
+	}
+
+	if (config->only_servers_encode()) {
+		openjpeg = gpu = 0;
+	}
+
+	LOG_GENERAL("Thread counts from: openjpeg={}, only_servers={}, master={}", config->enable_gpu() ? "yes" : "no", config->only_servers_encode() ? "yes" : "no", config->master_encoding_threads());
+	remake_threads(openjpeg, gpu, EncodeServerFinder::instance()->servers());
 }
 
 
@@ -368,14 +378,14 @@ J2KEncoder::terminate_threads()
 
 
 void
-J2KEncoder::remake_threads(int cpu, int gpu, list<EncodeServerDescription> servers)
+J2KEncoder::remake_threads(int openjpeg, int gpu, list<EncodeServerDescription> servers)
 {
-	LOG_GENERAL("Making threads: CPU={}, GPU={}, Remote={}", cpu, gpu, servers.size());
-	if ((cpu + gpu + servers.size()) == 0) {
+	LOG_GENERAL("Making threads: OpenJPEG={}, GPU={}, Remote={}", openjpeg, gpu, servers.size());
+	if ((openjpeg + gpu + servers.size()) == 0) {
 		/* Make at least one thread, even if all else fails.  Maybe we are configured
 		 * for "only servers encode" but no servers have been registered yet.
 		 */
-		++cpu;
+		++openjpeg;
 	}
 
 	boost::mutex::scoped_lock lm(_threads_mutex);
@@ -394,21 +404,21 @@ J2KEncoder::remake_threads(int cpu, int gpu, list<EncodeServerDescription> serve
 	};
 
 
-	/* CPU */
+	/* OpenJPEG */
 
-	auto const is_cpu_thread = [](shared_ptr<J2KEncoderThread> thread) {
-		return static_cast<bool>(dynamic_pointer_cast<CPUJ2KEncoderThread>(thread));
+	auto const is_openjpeg_thread = [](shared_ptr<J2KEncoderThread> thread) {
+		return static_cast<bool>(dynamic_pointer_cast<OpenJPEGJ2KEncoderThread>(thread));
 	};
 
-	auto const current_cpu_threads = std::count_if(_threads.begin(), _threads.end(), is_cpu_thread);
+	auto const current_openjpeg_threads = std::count_if(_threads.begin(), _threads.end(), is_openjpeg_thread);
 
-	for (auto i = current_cpu_threads; i < cpu; ++i) {
-		auto thread = make_shared<CPUJ2KEncoderThread>(*this);
+	for (auto i = current_openjpeg_threads; i < openjpeg; ++i) {
+		auto thread = make_shared<OpenJPEGJ2KEncoderThread>(*this);
 		thread->start();
 		_threads.push_back(thread);
 	}
 
-	remove_threads(cpu, current_cpu_threads, is_cpu_thread);
+	remove_threads(openjpeg, current_openjpeg_threads, is_openjpeg_thread);
 
 #ifdef DCPOMATIC_GROK
 	if (Config::instance()->gpu_library() == GPULibrary::GROK) {
