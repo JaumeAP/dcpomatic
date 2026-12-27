@@ -155,7 +155,7 @@ J2KEncoder::servers_list_changed()
 		openjpeg = gpu = 0;
 	}
 
-	LOG_GENERAL("Thread counts from: openjpeg={}, only_servers={}, master={}", config->enable_gpu() ? "yes" : "no", config->only_servers_encode() ? "yes" : "no", config->master_encoding_threads());
+	LOG_GENERAL("Thread counts from: gpu={}, only_servers={}, master={}", config->enable_gpu() ? "yes" : "no", config->only_servers_encode() ? "yes" : "no", config->master_encoding_threads());
 	remake_threads(openjpeg, gpu, EncodeServerFinder::instance()->servers());
 }
 
