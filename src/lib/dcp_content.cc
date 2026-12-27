@@ -654,7 +654,7 @@ DCPContent::add_ov(boost::filesystem::path ov)
 bool
 DCPContent::can_be_played() const
 {
-	return video && !needs_kdm() && !needs_assets();
+	return !needs_kdm() && !needs_assets();
 }
 
 bool

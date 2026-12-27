@@ -138,6 +138,11 @@ DCPDecoder::DCPDecoder(shared_ptr<const Film> film, shared_ptr<const DCPContent>
 		}
 
 		_reels = cpl->reels();
+
+		/* DCPExaminer refuses DCPs like this, but we can get one from an old project or when the CPL is changed */
+		if (std::any_of(_reels.begin(), _reels.end(), [](shared_ptr<const dcp::Reel> reel) { return !reel->main_picture(); })) {
+			_reels.clear();
+		}
 	}
 
 	set_decode_referenced(false);
@@ -418,7 +423,8 @@ DCPDecoder::get_readers()
 		_sound_reader->set_check_hmac(false);
 	}
 
-	if ((*_reel)->atmos()) {
+	/* We have no AtmosDecoder if the CPL has just been changed to one with Atmos and has not been examined yet */
+	if (atmos && (*_reel)->atmos()) {
 		auto asset = (*_reel)->atmos()->asset();
 		_atmos_reader = asset->start_read();
 		_atmos_reader->set_check_hmac(false);

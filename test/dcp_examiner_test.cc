@@ -233,7 +233,6 @@ BOOST_AUTO_TEST_CASE(dcp_examiner_incomplete_reels_test)
 	BOOST_CHECK_EQUAL(examine({text_only}), "");
 	auto text_dcp = make_shared<DCPContent>(dir);
 	auto text_film = new_test_film("dcp_examiner_incomplete_reels_test_text", { text_dcp, content_factory("test/data/flat_red.png")[0] });
-	BOOST_CHECK(!text_dcp->can_be_played());
 	Player player(text_film, Image::Alignment::COMPACT, false);
 	player.seek(dcpomatic::DCPTime(), true);
 	while (!player.pass()) {}
@@ -242,4 +241,36 @@ BOOST_AUTO_TEST_CASE(dcp_examiner_incomplete_reels_test)
 		std::runtime_error,
 		[](std::runtime_error const& e) { return string(e.what()) == "Some of your content is a DCP with no picture"; }
 		);
+}
+
+
+/** Change to a CPL that DCPExaminer will refuse, without examining it, and play it */
+BOOST_AUTO_TEST_CASE(play_incomplete_cpl_test)
+{
+	auto picture = content_factory("test/data/flat_red.png")[0];
+	auto film = new_test_film("play_incomplete_cpl_test", { picture });
+	picture->video->set_length(24);
+	make_and_verify_dcp(film);
+
+	auto const dir = film->dir(film->dcp_name());
+	auto dcp_content = make_shared<DCPContent>(dir);
+	auto film2 = new_test_film("play_incomplete_cpl_test2", { dcp_content });
+
+	dcp::DCP dcp(dir);
+	dcp.read();
+	BOOST_REQUIRE_EQUAL(dcp.cpls().size(), 1U);
+	auto reel = dcp.cpls()[0]->reels()[0];
+	auto sound_only = make_shared<dcp::Reel>();
+	sound_only->add(reel->main_sound());
+	auto cpl = make_shared<dcp::CPL>("Incomplete", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
+	cpl->add(sound_only);
+	cpl->add(reel);
+	dcp.add(cpl);
+	dcp.write_xml();
+
+	Player player(film2, Image::Alignment::COMPACT, false);
+	dcp_content->set_cpl(cpl->id());
+	player.seek(dcpomatic::DCPTime(), true);
+	while (!player.pass()) {}
+	BOOST_CHECK_THROW(dcp_content->examine({}, false), DCPError);
 }
