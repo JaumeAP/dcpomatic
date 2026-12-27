@@ -110,7 +110,9 @@ help(function <void (string)> out)
 	DCDMCLI::help(out);
 	out("\ne.g.\n");
 	out(fmt::format("\n  {} -t 4 make-dcp my_great_movie\n", program_name));
+#ifdef DCPOMATIC_GROK
 	out(fmt::format("\n  {} config grok-licence 12345ABCD\n", program_name));
+#endif
 	out(fmt::format("\n  {} convert-screen-db database.xml database.sqlite3", program_name));
 	out("\n");
 }
@@ -450,9 +452,7 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 #endif
 		return {};
 	}
-#endif
 
-#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_GAIL) || defined(DCPOMATIC_OSX)
 	if (command == "config") {
 		if (optind < argc - 1) {
 			string const parameter = argv[optind++];
@@ -535,11 +535,9 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 			return fmt::format("Could not open servers list file {}\n", servers->string());
 		}
 		vector<string> servers;
-		while (!f.eof()) {
-			char buffer[256];
-			if (fscanf(f.get(), "%255s", buffer) == 1) {
-				servers.push_back(buffer);
-			}
+		char buffer[256];
+		while (fscanf(f.get(), "%255s", buffer) == 1) {
+			servers.push_back(buffer);
 		}
 		Config::instance()->set_servers(servers);
 	}
