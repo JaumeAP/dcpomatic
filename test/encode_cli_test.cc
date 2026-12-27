@@ -276,7 +276,7 @@ BOOST_AUTO_TEST_CASE(encode_cli_dcdm_options_test)
 }
 
 
-#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_OSX)
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_GAIL) || defined(DCPOMATIC_OSX)
 /** The config command changes the configuration in the directory given with -c, not the default one */
 BOOST_AUTO_TEST_CASE(encode_cli_config_command_with_config_directory)
 {
@@ -287,7 +287,7 @@ BOOST_AUTO_TEST_CASE(encode_cli_config_command_with_config_directory)
 	ConfigRestorer cr(dir / "default");
 
 	vector<string> output;
-	auto error = run({ "cli", "-c", (dir / "given").string(), "config", "enable-gpu", "1" }, output);
+	auto error = run({"cli", "-c", (dir / "given").string(), "config", "enable-gpu", "1"}, output);
 	BOOST_CHECK(output.empty());
 	BOOST_CHECK(!error);
 
