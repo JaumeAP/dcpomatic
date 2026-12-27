@@ -55,7 +55,6 @@ static void
 help(std::function<void (string)> out)
 {
 	out(fmt::format("Syntax: {} [OPTION] <cpl-file|ID> [<cpl-file|ID> ... ]", program_name));
-	out("  -V, --version    show libdcp version");
 	out("  -h, --help       show this help");
 	out("  -o, --output     output directory");
 	out("  -l, --hard-link  using hard links instead of copying");

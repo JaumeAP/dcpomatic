@@ -321,6 +321,8 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant)
 			asset_determining_length = reel->closed_captions().front();
 		} else if (reel->atmos()) {
 			asset_determining_length = reel->atmos();
+		} else if (reel->main_markers()) {
+			asset_determining_length = reel->main_markers();
 		}
 
 		_reel_lengths.push_back(reel->duration());

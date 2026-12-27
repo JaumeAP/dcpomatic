@@ -78,8 +78,8 @@ help(function <void (string)> out)
 	out("  make-dcp <FILM>                   make DCP from the given film; default if no other command is specified\n");
 	out(variant::insert_dcpomatic("  list-servers                      display a list of encoding servers that {} can use (until Ctrl-C)\n"));
 	out("  dump <FILM>                       show a summary of the film's settings\n");
-#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_OSX)
 	out("  convert-screen-db <in> <out>      convert a given XML screen database to SQLite\n");
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_GAIL) || defined(DCPOMATIC_OSX)
 	out("  config-params                     list the parameters that can be set with `config`\n");
 	out("  config <PARAMETER> <VALUE>        set a DCP-o-matic configuration value\n");
 #endif
@@ -110,7 +110,9 @@ help(function <void (string)> out)
 	DCDMCLI::help(out);
 	out("\ne.g.\n");
 	out(fmt::format("\n  {} -t 4 make-dcp my_great_movie\n", program_name));
+#ifdef DCPOMATIC_GROK
 	out(fmt::format("\n  {} config grok-licence 12345ABCD\n", program_name));
+#endif
 	out(fmt::format("\n  {} convert-screen-db database.xml database.sqlite3", program_name));
 	out("\n");
 }
@@ -417,8 +419,8 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 	vector<string> commands = {
 		"make-dcp",
 		"list-servers",
-#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_OSX)
 		"dump",
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_GAIL) || defined(DCPOMATIC_OSX)
 		"config-params",
 		"config",
 #endif
@@ -438,7 +440,7 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 		}
 	}
 
-#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_OSX)
+#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_GAIL) || defined(DCPOMATIC_OSX)
 	if (command == "config-params") {
 		out("Configurable parameters:\n\n");
 		out("  enable-gpu             use a GPU for encoding (1 to enable, 0 to disable)\n");
@@ -450,9 +452,7 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 #endif
 		return {};
 	}
-#endif
 
-#if defined(DCPOMATIC_GROK) || defined(DCPOMATIC_GAIL) || defined(DCPOMATIC_OSX)
 	if (command == "config") {
 		if (optind < argc - 1) {
 			string const parameter = argv[optind++];
@@ -520,7 +520,7 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 			CinemaList cinemas(output);
 			cinemas.read_legacy_file(input);
 		} else {
-			return fmt::format("Missing parameter: use {} config <input-xml-file> <output-sqlite3-file>", program_name);
+			return fmt::format("Missing parameter: use {} convert-screen-db <input-xml-file> <output-sqlite3-file>", program_name);
 		}
 		return {};
 	}
@@ -535,11 +535,12 @@ encode_cli(int argc, char* argv[], function<void (string)> out, function<void ()
 			return fmt::format("Could not open servers list file {}\n", servers->string());
 		}
 		vector<string> servers;
-		while (!f.eof()) {
-			char buffer[128];
-			if (fscanf(f.get(), "%s.127", buffer) == 1) {
-				servers.push_back(buffer);
-			}
+		char buffer[256];
+		while (fscanf(f.get(), "%255s", buffer) == 1) {
+			servers.push_back(buffer);
+		}
+		if (f.error()) {
+			return fmt::format("Could not read servers list file {}\n", f.path().string());
 		}
 		Config::instance()->set_servers(servers);
 	}

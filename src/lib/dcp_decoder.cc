@@ -377,8 +377,10 @@ DCPDecoder::reel_size() const
 		return picture->asset()->size();
 	}
 
-	if (_dcp_content->video && _dcp_content->video->size()) {
-		return *_dcp_content->video->size();
+	if (auto video_content = _dcp_content->video) {
+		if (auto size = video_content->size()) {
+			return *size;
+		}
 	}
 
 	return film()->frame_size();

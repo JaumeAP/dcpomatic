@@ -19,6 +19,7 @@
 */
 
 
+#include "lib/config.h"
 #include "lib/content_factory.h"
 #include "lib/dpx_writer.h"
 #include "lib/encode_cli.h"
@@ -26,6 +27,7 @@
 #include "lib/image.h"
 #include "test.h"
 #include <dcp/filesystem.h>
+#include <dcp/util.h>
 #include <fmt/format.h>
 #include <boost/optional.hpp>
 #include <boost/test/unit_test.hpp>
@@ -298,3 +300,50 @@ BOOST_AUTO_TEST_CASE(encode_cli_config_command_with_config_directory)
 	BOOST_CHECK_EQUAL(check.string_child("EnableGPU"), "1");
 }
 #endif
+
+
+/** Long words in the file given with --servers must not overflow a buffer */
+BOOST_AUTO_TEST_CASE(encode_cli_servers_file_with_long_name)
+{
+	boost::filesystem::path const dir = "build/encode_cli_servers_file_with_long_name";
+	boost::filesystem::remove_all(dir);
+	boost::filesystem::create_directories(dir);
+	ConfigRestorer cr(dir);
+
+	/* As long as a host name can be */
+	string const long_name(253, 'a');
+	dcp::write_string_to_file("first " + long_name + "\n" + string(8192, 'b') + "\nlast\n", dir / "servers");
+
+	vector<string> output;
+	auto error = run({"cli", "--servers", (dir / "servers").string()}, output);
+	BOOST_CHECK(!error);
+	auto const servers = Config::instance()->servers();
+	Config::instance()->set_servers({});
+	BOOST_REQUIRE(servers.size() > 3);
+	BOOST_CHECK_EQUAL(servers[0], "first");
+	BOOST_CHECK_EQUAL(servers[1], long_name);
+	BOOST_CHECK_EQUAL(servers.back(), "last");
+}
+
+
+/** Giving a directory with --servers must give an error, not loop for ever */
+BOOST_AUTO_TEST_CASE(encode_cli_servers_is_a_directory)
+{
+	boost::filesystem::path const dir = "build/encode_cli_servers_is_a_directory";
+	boost::filesystem::remove_all(dir);
+	boost::filesystem::create_directories(dir);
+	ConfigRestorer cr(dir);
+
+	vector<string> output;
+	auto error = run({"cli", "--servers", dir.string()}, output);
+	BOOST_CHECK(error);
+}
+
+
+BOOST_AUTO_TEST_CASE(encode_cli_convert_screen_db_without_parameters)
+{
+	vector<string> output;
+	auto error = run({"cli", "convert-screen-db"}, output);
+	BOOST_REQUIRE(error);
+	BOOST_CHECK(error->find("convert-screen-db <input-xml-file> <output-sqlite3-file>") != string::npos);
+}
