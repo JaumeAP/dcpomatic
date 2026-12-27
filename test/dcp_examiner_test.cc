@@ -27,7 +27,12 @@
 #include "lib/dcp_examiner.h"
 #include "lib/film.h"
 #include "lib/ffmpeg_content.h"
+#include "lib/image.h"
+#include "lib/make_dcp.h"
+#include "lib/player.h"
 #include "lib/ratio.h"
+#include "lib/transcode_job.h"
+#include "lib/video_content.h"
 #include "test.h"
 #include <dcp/atmos_asset.h>
 #include <dcp/cpl.h>
@@ -35,12 +40,17 @@
 #include <dcp/reel.h>
 #include <dcp/reel_atmos_asset.h>
 #include <dcp/reel_markers_asset.h>
+#include <dcp/reel_picture_asset.h>
+#include <dcp/reel_smpte_text_asset.h>
+#include <dcp/reel_sound_asset.h>
+#include <dcp/smpte_text_asset.h>
 #include <dcp/types.h>
 #include <boost/test/unit_test.hpp>
 #include <set>
 
 
 using std::make_shared;
+using std::shared_ptr;
 using std::string;
 using std::vector;
 
@@ -153,48 +163,83 @@ BOOST_AUTO_TEST_CASE(dcp_default_mapping_hi_vi_test)
 }
 
 
-/** A reel with nothing but Atmos takes its length from the Atmos asset */
-BOOST_AUTO_TEST_CASE(dcp_examiner_atmos_only_reel_test)
+/** DCPs with a reel that has no picture, or with sound in only some reels, are refused */
+BOOST_AUTO_TEST_CASE(dcp_examiner_incomplete_reels_test)
 {
-	boost::filesystem::path const dir = "build/test/dcp_examiner_atmos_only_reel_test";
-	boost::filesystem::remove_all(dir);
-	boost::filesystem::create_directories(dir);
+	auto picture = content_factory("test/data/flat_red.png")[0];
+	auto film = new_test_film("dcp_examiner_incomplete_reels_test", { picture });
+	picture->video->set_length(24);
+	make_and_verify_dcp(film);
+
+	auto const dir = film->dir(film->dcp_name());
+	dcp::DCP source(dir);
+	source.read();
+	BOOST_REQUIRE_EQUAL(source.cpls().size(), 1U);
+	BOOST_REQUIRE_EQUAL(source.cpls()[0]->reels().size(), 1U);
+	auto complete = source.cpls()[0]->reels()[0];
+
 	boost::filesystem::copy_file("test/data/atmos_0.mxf", dir / "atmos.mxf");
-
-	auto asset = make_shared<dcp::AtmosAsset>(dir / "atmos.mxf");
-	auto reel = make_shared<dcp::Reel>();
-	reel->add(make_shared<dcp::ReelAtmosAsset>(asset, 0));
-	auto cpl = make_shared<dcp::CPL>("Atmos only", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
-	cpl->add(reel);
-	dcp::DCP dcp(dir);
-	dcp.add(cpl);
-	dcp.write_xml();
-
-	DCPExaminer examiner(make_shared<DCPContent>(dir), false);
-	BOOST_CHECK(examiner.has_atmos());
-	BOOST_REQUIRE_EQUAL(examiner.reel_lengths().size(), 1U);
-	BOOST_CHECK_EQUAL(examiner.reel_lengths().front(), asset->intrinsic_duration());
-}
-
-
-/** A reel with nothing but markers takes its length from them */
-BOOST_AUTO_TEST_CASE(dcp_examiner_markers_only_reel_test)
-{
-	boost::filesystem::path const dir = "build/test/dcp_examiner_markers_only_reel_test";
-	boost::filesystem::remove_all(dir);
-	boost::filesystem::create_directories(dir);
-
+	auto atmos_only = make_shared<dcp::Reel>();
+	atmos_only->add(make_shared<dcp::ReelAtmosAsset>(make_shared<dcp::AtmosAsset>(dir / "atmos.mxf"), 0));
+	auto markers_only = make_shared<dcp::Reel>();
 	auto markers = make_shared<dcp::ReelMarkersAsset>(dcp::Fraction(24, 1));
-	markers->set(dcp::Marker::FFOC, dcp::Time(0, 0, 1, 0, 24));
-	auto reel = make_shared<dcp::Reel>();
-	reel->add(markers);
-	auto cpl = make_shared<dcp::CPL>("Markers only", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
-	cpl->add(reel);
-	dcp::DCP dcp(dir);
-	dcp.add(cpl);
-	dcp.write_xml();
+	markers->set(dcp::Marker::FFOC, dcp::Time(0, 0, 0, 1, 24));
+	markers_only->add(markers);
+	auto sound_only = make_shared<dcp::Reel>();
+	sound_only->add(complete->main_sound());
+	auto picture_only = make_shared<dcp::Reel>();
+	picture_only->add(complete->main_picture());
 
-	DCPExaminer examiner(make_shared<DCPContent>(dir), false);
-	BOOST_REQUIRE_EQUAL(examiner.reel_lengths().size(), 1U);
-	BOOST_CHECK_EQUAL(examiner.reel_lengths().front(), markers->actual_duration());
+	/* Write a CPL with the given reels and return the error from examining it, or an empty string */
+	auto examine = [dir](vector<shared_ptr<dcp::Reel>> reels) -> string {
+		auto cpl = make_shared<dcp::CPL>("Reels", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
+		for (auto reel: reels) {
+			cpl->add(reel);
+		}
+		for (auto const& i: boost::filesystem::directory_iterator(dir)) {
+			if (i.path().extension() == ".xml") {
+				boost::filesystem::remove(i.path());
+			}
+		}
+		dcp::DCP dcp(dir);
+		dcp.add(cpl);
+		dcp.write_xml();
+		try {
+			DCPExaminer examiner(make_shared<DCPContent>(dir), false);
+		} catch (DCPError& e) {
+			return e.what();
+		}
+		return {};
+	};
+
+	string const no_picture = "This DCP has a reel with no picture, so it cannot be used.";
+	string const some_sound = "This DCP has sound in only some of its reels, so it cannot be used.";
+
+	BOOST_CHECK_EQUAL(examine({complete, complete}), "");
+	/* No sound at all is allowed */
+	BOOST_CHECK_EQUAL(examine({picture_only, picture_only}), "");
+	BOOST_CHECK_EQUAL(examine({atmos_only, complete}), no_picture);
+	BOOST_CHECK_EQUAL(examine({complete, sound_only}), no_picture);
+	BOOST_CHECK_EQUAL(examine({markers_only}), no_picture);
+	BOOST_CHECK_EQUAL(examine({picture_only, complete}), some_sound);
+	BOOST_CHECK_EQUAL(examine({complete, picture_only}), some_sound);
+
+	/* A DCP with only text can be examined, but not played or used to make another DCP */
+	auto text = make_shared<dcp::SMPTETextAsset>();
+	text->write(dir / "text.mxf");
+	auto text_only = make_shared<dcp::Reel>();
+	text_only->add(make_shared<dcp::ReelSMPTETextAsset>(dcp::TextType::OPEN_SUBTITLE, text, dcp::Fraction(24, 1), 24, 0));
+	BOOST_CHECK_EQUAL(examine({text_only, complete}), no_picture);
+	BOOST_CHECK_EQUAL(examine({text_only}), "");
+	auto text_dcp = make_shared<DCPContent>(dir);
+	auto text_film = new_test_film("dcp_examiner_incomplete_reels_test_text", { text_dcp, content_factory("test/data/flat_red.png")[0] });
+	BOOST_CHECK(!text_dcp->can_be_played());
+	Player player(text_film, Image::Alignment::COMPACT, false);
+	player.seek(dcpomatic::DCPTime(), true);
+	while (!player.pass()) {}
+	BOOST_CHECK_EXCEPTION(
+		make_dcp(text_film, TranscodeJob::ChangedBehaviour::IGNORE),
+		std::runtime_error,
+		[](std::runtime_error const& e) { return string(e.what()) == "Some of your content is a DCP with no picture"; }
+		);
 }
