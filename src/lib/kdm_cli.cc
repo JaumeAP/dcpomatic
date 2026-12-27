@@ -479,11 +479,11 @@ static
 bool
 is_number(string const& text)
 {
-	return !text.empty() && std::all_of(text.begin(), text.end(), [](char c) { return isdigit(c); });
+	return !text.empty() && std::all_of(text.begin(), text.end(), [](unsigned char c) { return isdigit(c); });
 }
 
 
-/** @param text Email addresses separated by commas, with or without spaces around them */
+/** @param text Email addresses separated by commas and/or spaces */
 static
 vector<string>
 emails_from_string(string const& text)
@@ -705,6 +705,9 @@ try
 			if (optarg == 0 && argv[optind] != 0 && is_number(argv[optind])) {
 				disable_forensic_marking_audio = atoi(argv[optind++]);
 			} else if (optarg) {
+				if (!is_number(optarg)) {
+					throw KDMCLIError(fmt::format("could not understand channel \"{}\"", optarg));
+				}
 				disable_forensic_marking_audio = atoi(optarg);
 			}
 			break;

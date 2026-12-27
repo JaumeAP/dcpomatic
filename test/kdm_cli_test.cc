@@ -456,8 +456,7 @@ BOOST_AUTO_TEST_CASE(kdm_cli_trusted_device_certificate)
 /** Check the short options whose arguments used to be read wrongly */
 BOOST_AUTO_TEST_CASE(kdm_cli_short_options)
 {
-	/* -a takes a number if there is one, and must leave alone the DKDM that comes after it; -H needs its file */
-	for (auto const& options: vector<vector<string>>{{"-H", "test/data/decryption_chain", "-a"}, {"-a", "12"}, {"-a12"}}) {
+	auto make_args = [](vector<string> options) {
 		vector<string> args = {
 			"kdm_cli",
 			"-f", "now",
@@ -469,13 +468,31 @@ BOOST_AUTO_TEST_CASE(kdm_cli_short_options)
 		};
 		args.insert(args.end(), options.begin(), options.end());
 		args.push_back("test/data/dkdm.xml");
+		return args;
+	};
 
+	/* -a takes a number if there is one, and must leave alone the DKDM that comes after it; -H needs its file */
+	for (auto const& options: vector<vector<string>>{{"-H", "test/data/decryption_chain", "-a"}, {"-a", "12"}, {"-a12"}}) {
 		boost::filesystem::path const kdm_filename = "build/test/KDM_Test_FTR-1_F-133_XX-XX_MOS_2K_20220109_SMPTE_OV__my_great_screen.xml";
 		boost::system::error_code ec;
 		boost::filesystem::remove(kdm_filename, ec);
 
 		vector<string> output;
-		BOOST_CHECK(!run(args, output));
-		BOOST_CHECK(boost::filesystem::exists(kdm_filename));
+		BOOST_CHECK(!run(make_args(options), output));
+		BOOST_REQUIRE(boost::filesystem::exists(kdm_filename));
+
+		auto const xml = dcp::file_to_string(kdm_filename);
+		BOOST_CHECK(xml.find("mrkflg-audio-disable") != string::npos);
+		bool const trusted_device = options[0] == "-H";
+		BOOST_CHECK_EQUAL(xml.find("mrkflg-audio-disable-above-channel-12") != string::npos, !trusted_device);
+		auto const trusted_devices = dcp::EncryptedKDM(xml).trusted_devices();
+		BOOST_REQUIRE_EQUAL(trusted_devices.size(), 1U);
+		BOOST_CHECK_EQUAL(trusted_devices[0] == "KTEVkrCuEsqjXQSPy/H/lpVC9ys=", trusted_device);
 	}
+
+	/* Options grouped after -a are refused, not ignored */
+	vector<string> output;
+	auto const error = run(make_args({"-ap"}), output);
+	BOOST_REQUIRE(error);
+	BOOST_CHECK_EQUAL(*error, "kdm_cli: could not understand channel \"p\"");
 }
