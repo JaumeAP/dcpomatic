@@ -20,6 +20,7 @@
 
 
 #include "atmos_decoder.h"
+#include "audio_buffers.h"
 #include "audio_content.h"
 #include "audio_decoder.h"
 #include "audio_util.h"
@@ -235,6 +236,20 @@ DCPDecoder::pass()
 		}
 	}
 
+	/* If this reel has no picture or no sound we must fill in for it, as if we wait until the next reel that has it
+	 * the Player will fill the whole gap in one go, and by then the Butler may have stopped with full buffers.
+	 */
+	if (video && !video->ignore() && !(*_reel)->main_picture()) {
+		emit_black(ContentTime::from_frames(_offset + frame, vfr), size);
+	}
+
+	if (audio && !audio->ignore() && !(*_reel)->main_sound()) {
+		auto stream = _dcp_content->audio->stream();
+		auto silence = make_shared<AudioBuffers>(stream->channels(), lrint(stream->frame_rate() / vfr));
+		silence->make_silent();
+		audio->emit(film(), stream, silence, ContentTime::from_frames(_offset, vfr) + _next);
+	}
+
 	if (_sound_reader && (_decode_referenced || !_dcp_content->reference_audio())) {
 		auto const entry_point = (*_reel)->main_sound()->entry_point().get_value_or(0);
 		auto data = deinterleave_sound_frame(_sound_reader->get_frame(entry_point + frame), _dcp_content->audio->stream()->channels());
@@ -255,6 +270,28 @@ DCPDecoder::pass()
 	}
 
 	return false;
+}
+
+
+void
+DCPDecoder::emit_black(ContentTime time, dcp::Size size)
+{
+	if (!_black_image) {
+		/* Use the same format as the DCP's pictures, since like them this image will have no colour conversion */
+		auto const mpeg2 = _dcp_content->video_encoding() == VideoEncoding::MPEG2;
+		_black_image = make_shared<Image>(mpeg2 ? AV_PIX_FMT_YUV420P : AV_PIX_FMT_XYZ12LE, size, Image::Alignment::PADDED);
+		_black_image->make_black();
+	}
+
+	auto proxy = make_shared<const RawImageProxy>(_black_image);
+
+	if (_dcp_content->video->frame_type() == VideoFrameType::THREE_D) {
+		/* VideoDecoder::emit() can only tell which eye a J2KImageProxy is for */
+		video->Data(ContentVideo(proxy, time, Eyes::LEFT, Part::WHOLE));
+		video->Data(ContentVideo(proxy, time, Eyes::RIGHT, Part::WHOLE));
+	} else {
+		video->emit(film(), proxy, time);
+	}
 }
 
 

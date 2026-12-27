@@ -75,6 +75,16 @@ BOOST_AUTO_TEST_CASE(kdm_cli_add_cinema_test)
 		BOOST_CHECK_EQUAL(cinemas[0].second.utc_offset.minute(), -30);
 	}
 
+	/* Spaces and extra commas in the list of addresses do not make empty ones */
+	BOOST_CHECK(!run_cli({"kdm_cli", "--cinemas-file", file.string(), "-c", "Fred's Cinema", "--emails", " fred@a.com, joe@b.org,", "edit-cinema"}, output));
+	{
+		CinemaList list(file);
+		auto const emails = list.cinemas()[0].second.emails;
+		BOOST_REQUIRE_EQUAL(emails.size(), 2U);
+		BOOST_CHECK_EQUAL(emails[0], "fred@a.com");
+		BOOST_CHECK_EQUAL(emails[1], "joe@b.org");
+	}
+
 	/* The same name again, a missing name and bad offsets are refused */
 	output.clear();
 	BOOST_CHECK(run_cli({"kdm_cli", "--cinemas-file", file.string(), "-c", "Fred's Cinema", "add-cinema"}, output));
