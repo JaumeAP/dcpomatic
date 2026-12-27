@@ -14,7 +14,7 @@ This file holds what every session needs. Read `.claude/build-history.md` only b
 
 1. If the build folder does not exist, configure first. Check `git log -1` in the worktree before building: it may be on another branch or commit. `check-pr` resets `$C/check` with `--hard`: keep no work there.
 1. `env-plus.sh` builds only the old Plus on `upstream/main` (`ca72e35ea`), kept as history.
-1. Libraries: the prefix `/Users/Claude/osx-environment/arm64/11.0` (Carl's `osx-environment`) and the SDK `/Users/Claude/SDK/MacOSX11.0.sdk`. The beta adds the overlay `$C/prefix-v2.19` (FFmpeg 8, libdcp 1.11.2, nlohmann json), and the Plus adds `$C/prefix-plus-beta` (the fork's libdcp) on top. Use the overlays only through their `env*.sh`.
+1. Libraries: the prefix `/Users/Claude/osx-environment/arm64/11.0` (Carl's `osx-environment`) and the SDK `/Users/Claude/SDK/MacOSX11.0.sdk`. The beta adds the overlay `$C/prefix-v2.19` (FFmpeg 8, libdcp 1.11.2, OpenJPEG with Metal, asdcplib, nlohmann json), and the Plus adds `$C/prefix-plus-beta` (the fork's libdcp) on top. Use the overlays only through their `env*.sh`.
 1. `$C/scripts-reference/` is for reference only: do not run it. The untracked `osx-environment/` in the root of the main checkout is of unknown origin and is not used.
 1. The Plus is the beta plus every pull request open with Carl. The Atmos server, the DeckLink output and the Atmos or IAB label (`immersive_audio_is_dolby`) are only in the Pro (`JaumeAP/dcpomatic-pro`, not public).
 
@@ -37,7 +37,7 @@ This file holds what every session needs. Read `.claude/build-history.md` only b
 1. Test the GUI with an empty `HOME` unless the user asks for the real configuration (`~/Library/Preferences/com.dcpomatic/2/2.18/`): the GUI rewrites `config.xml` at start. The Plus bundle on the Desktop reads the real one.
 1. Claude cannot see the GUI window over SSH (no screenshot, no accessibility permission): tell the user to look.
 1. Do not use CommandLineTools `lldb` (it hangs). `xcode-select` points to `/Applications/Xcode.app`; its `lldb` is untested here.
-1. The prefix's OpenJPEG is Carl's branch `dcpomatic-2.5.4`, not upstream `master` (which fails `bandwidth_test`), and must be built with `-ffp-contract=off`. The prefix's FFmpeg needs `--enable-libx264 --enable-libdav1d`.
+1. The shared prefix's OpenJPEG is Carl's branch `dcpomatic-2.5.4`, not upstream `master` (which fails `bandwidth_test`); the one in `prefix-v2.19` is his `dcpomatic-metal`. Both must be built with `-ffp-contract=off`. Their `opj_image_comp_t` differ: never mix the headers of one with the library of the other, and configure and build again any build of the beta or the Plus made before 2026-12-27. The prefix's FFmpeg needs `--enable-libx264 --enable-libdav1d`.
 1. Never run the KDM CLI against the real `cinemas.sqlite3` without a backup, and give `--cinemas-file` an absolute path.
 1. Never run `git submodule` in a worktree: worktrees share `.git/config`, and it rewrites the main checkout's `test/data` URL. In a new worktree `test/data` is empty, and git commands in it act on the worktree itself: first `git clone --no-checkout /Users/Claude/projects/dcpomatic/test/data <worktree>/test/data`; for `6ba2f21`, also `git -C <worktree>/test/data fetch /Users/Claude/projects/dcpomatic/test/data 6ba2f2106eb489c419a5e058da2bbac7c083e434`; then check out there the commit in the table.
 
