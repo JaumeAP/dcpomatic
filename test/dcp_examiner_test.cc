@@ -24,6 +24,7 @@
 #include "lib/constants.h"
 #include "lib/content_factory.h"
 #include "lib/dcp_content.h"
+#include "lib/dcp_decoder.h"
 #include "lib/dcp_examiner.h"
 #include "lib/film.h"
 #include "lib/ffmpeg_content.h"
@@ -34,6 +35,7 @@
 #include "lib/ratio.h"
 #include "lib/transcode_job.h"
 #include "lib/video_content.h"
+#include "lib/video_decoder.h"
 #include "test.h"
 #include <dcp/atmos_asset.h>
 #include <dcp/cpl.h>
@@ -46,6 +48,8 @@
 #include <dcp/reel_sound_asset.h>
 #include <dcp/smpte_text_asset.h>
 #include <dcp/types.h>
+#include <dcp/util.h>
+#include <boost/algorithm/string/regex.hpp>
 #include <boost/test/unit_test.hpp>
 #include <set>
 
@@ -326,4 +330,29 @@ BOOST_AUTO_TEST_CASE(change_cpl_test)
 	BOOST_CHECK_EQUAL(dcp_content->cpl().get_value_or(""), another);
 	BOOST_CHECK_EQUAL(changes, 1);
 	play(48);
+}
+
+
+/** Play a DCP whose CPL does not give the <Duration> of its assets, which is optional */
+BOOST_AUTO_TEST_CASE(play_dcp_with_no_duration_test)
+{
+	auto picture = content_factory("test/data/flat_red.png")[0];
+	auto film = new_test_film("play_dcp_with_no_duration_test", { picture });
+	picture->video->set_length(24);
+	make_and_verify_dcp(film);
+
+	auto const dir = film->dir(film->dcp_name());
+	auto const cpl = find_file(dir, "cpl_");
+	auto xml = dcp::file_to_string(cpl);
+	boost::algorithm::erase_all_regex(xml, boost::regex("<Duration>[0-9]+</Duration>"));
+	dcp::write_string_to_file(xml, cpl);
+
+	auto content = make_shared<DCPContent>(dir);
+	auto film2 = new_test_film("play_dcp_with_no_duration_test2", { content });
+	/* Look at the decoder, as Player would repeat the last frame to fill a gap at the end */
+	DCPDecoder decoder(film2, content, false, false, {});
+	int video = 0;
+	decoder.video->Data.connect([&video](ContentVideo) { ++video; });
+	while (!decoder.pass()) {}
+	BOOST_CHECK_EQUAL(video, 24);
 }

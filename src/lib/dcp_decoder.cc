@@ -249,7 +249,7 @@ DCPDecoder::pass()
 	_next += ContentTime::from_frames(1, vfr);
 
 	if ((*_reel)->main_picture()) {
-		if (_next.frames_round(vfr) >= (*_reel)->main_picture()->duration()) {
+		if (_next.frames_round(vfr) >= (*_reel)->main_picture()->actual_duration()) {
 			next_reel();
 			_next = ContentTime();
 		}

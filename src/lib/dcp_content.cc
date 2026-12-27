@@ -1105,8 +1105,8 @@ DCPContent::check_font_ids()
 	 * hash, or from a version between 2.16.15 and 2.17.17) so we'll get an
 	 * error if we don't clear them out first.
 	 */
-	text[0]->clear_fonts();
 	DCPExaminer examiner(shared_from_this(), true);
+	text[0]->clear_fonts();
 	examiner.add_fonts(text[0]);
 }
 
