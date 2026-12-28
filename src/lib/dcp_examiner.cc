@@ -64,17 +64,17 @@ using std::vector;
 using boost::optional;
 
 
-DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant)
+DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant, optional<string> requested_cpl)
 {
 	shared_ptr<dcp::CPL> selected_cpl;
 
 	auto cpls = dcp::find_and_resolve_cpls(content->directories(), tolerant);
 
-	if (content->cpl()) {
+	if (auto const cpl_id = requested_cpl ? requested_cpl : content->cpl()) {
 		/* Use the CPL that was specified, or that the content was using before */
-		auto iter = std::find_if(cpls.begin(), cpls.end(), [content](shared_ptr<dcp::CPL> cpl) { return cpl->id() == content->cpl().get(); });
+		auto iter = std::find_if(cpls.begin(), cpls.end(), [cpl_id](shared_ptr<dcp::CPL> cpl) { return cpl->id() == *cpl_id; });
 		if (iter == cpls.end()) {
-			throw CPLNotFoundError(content->cpl().get());
+			throw CPLNotFoundError(*cpl_id);
 		}
 		selected_cpl = *iter;
 	} else {
@@ -144,8 +144,25 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant)
 	int reel_index = 0;
 	dcpomatic::ContentTime reel_time;
 
+	/* A DCP with nothing but text can be examined, though not played or used to make another DCP.
+	 * One with no sound at all is fine.
+	 */
+	auto const reels = selected_cpl->reels();
+	auto const only_text = std::all_of(reels.begin(), reels.end(), [](shared_ptr<const dcp::Reel> reel) {
+		auto const text = reel->main_subtitle() || reel->main_caption() || !reel->closed_subtitles().empty() || !reel->closed_captions().empty();
+		return text && !reel->main_picture() && !reel->main_sound() && !reel->atmos();
+	});
+
 	for (auto reel: selected_cpl->reels()) {
 		LOG_GENERAL("Reel {}", reel->id());
+
+		if (!reel->main_picture() && !only_text) {
+			throw DCPError(_("This DCP has a reel with no picture, so it cannot be used."));
+		}
+
+		if (static_cast<bool>(reel->main_sound()) != static_cast<bool>(reels[0]->main_sound())) {
+			throw DCPError(_("This DCP has sound in only some of its reels, so it cannot be used."));
+		}
 
 		if (reel->main_picture()) {
 			/* This will mean a VF can be displayed in the timeline even if its picture asset
@@ -319,16 +336,14 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant)
 			asset_determining_length = reel->closed_subtitles().front();
 		} else if (!reel->closed_captions().empty()) {
 			asset_determining_length = reel->closed_captions().front();
-		} else if (reel->atmos()) {
+		} else if (!reel->atmos()) {
 			asset_determining_length = reel->atmos();
-		} else if (reel->main_markers()) {
-			asset_determining_length = reel->main_markers();
 		}
 
-		_reel_lengths.push_back(reel->duration());
+		_reel_lengths.push_back(asset_determining_length->actual_duration());
 		_reels_with_atmos.push_back(static_cast<bool>(reel->atmos()));
 
-		reel_time += dcpomatic::ContentTime::from_frames(reel->duration(), asset_determining_length->edit_rate().numerator);
+		reel_time += dcpomatic::ContentTime::from_frames(asset_determining_length->actual_duration(), asset_determining_length->edit_rate().numerator);
 		++reel_index;
 	}
 

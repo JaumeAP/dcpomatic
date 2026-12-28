@@ -75,6 +75,9 @@ make_dcp(shared_ptr<Film> film, TranscodeJob::ChangedBehaviour behaviour)
 		if (dcp && dcp->needs_assets()) {
 			throw runtime_error(_("Some of your content needs an OV"));
 		}
+		if (dcp && !dcp->video) {
+			throw runtime_error(_("Some of your content is a DCP with no picture"));
+		}
 	}
 
 	film->set_isdcf_date_today();

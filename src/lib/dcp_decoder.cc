@@ -20,7 +20,6 @@
 
 
 #include "atmos_decoder.h"
-#include "audio_buffers.h"
 #include "audio_content.h"
 #include "audio_decoder.h"
 #include "audio_util.h"
@@ -31,14 +30,12 @@
 #include "dcpomatic_log.h"
 #include "digester.h"
 #include "ffmpeg_image_proxy.h"
-#include "film.h"
 #include "frame_interval_checker.h"
 #include "image.h"
 #include "j2k_image_proxy.h"
 #include "raw_image_proxy.h"
 #include "text_decoder.h"
 #include "util.h"
-#include "video_content.h"
 #include "video_decoder.h"
 #include <dcp/cpl.h>
 #include <dcp/dcp.h>
@@ -172,12 +169,13 @@ DCPDecoder::pass()
 	/* Frame within the (played part of the) reel that is coming up next */
 	auto const frame = _next.frames_round(vfr);
 
-	auto const size = reel_size();
+	auto picture_asset = (*_reel)->main_picture()->asset();
+	DCPOMATIC_ASSERT(picture_asset);
 
 	/* We must emit texts first as when we emit the video for this frame
 	   it will expect already to have the texts.
 	*/
-	pass_texts(_next, size);
+	pass_texts(_next, picture_asset->size());
 
 	if ((_j2k_mono_reader || _j2k_stereo_reader || _mpeg2_mono_reader) && (_decode_referenced || !_dcp_content->reference_video())) {
 		auto const entry_point = (*_reel)->main_picture()->entry_point().get_value_or(0);
@@ -186,7 +184,7 @@ DCPDecoder::pass()
 				film(),
 				std::make_shared<J2KImageProxy>(
 					_j2k_mono_reader->get_frame(entry_point + frame),
-					size,
+					picture_asset->size(),
 					AV_PIX_FMT_XYZ12LE,
 					_forced_reduction
 					),
@@ -197,7 +195,7 @@ DCPDecoder::pass()
 				film(),
 				std::make_shared<J2KImageProxy>(
 					_j2k_stereo_reader->get_frame(entry_point + frame),
-					size,
+					picture_asset->size(),
 					dcp::Eye::LEFT,
 					AV_PIX_FMT_XYZ12LE,
 					_forced_reduction
@@ -209,7 +207,7 @@ DCPDecoder::pass()
 				film(),
 				std::make_shared<J2KImageProxy>(
 					_j2k_stereo_reader->get_frame(entry_point + frame),
-					size,
+					picture_asset->size(),
 					dcp::Eye::RIGHT,
 					AV_PIX_FMT_XYZ12LE,
 					_forced_reduction
@@ -236,20 +234,6 @@ DCPDecoder::pass()
 		}
 	}
 
-	/* If this reel has no picture or no sound we must fill in for it, as if we wait until the next reel that has it
-	 * the Player will fill the whole gap in one go, and by then the Butler may have stopped with full buffers.
-	 */
-	if (video && !video->ignore() && !(*_reel)->main_picture()) {
-		emit_black(ContentTime::from_frames(_offset + frame, vfr), size);
-	}
-
-	if (audio && !audio->ignore() && !(*_reel)->main_sound()) {
-		auto stream = _dcp_content->audio->stream();
-		auto silence = make_shared<AudioBuffers>(stream->channels(), lrint(stream->frame_rate() / vfr));
-		silence->make_silent();
-		audio->emit(film(), stream, silence, ContentTime::from_frames(_offset, vfr) + _next);
-	}
-
 	if (_sound_reader && (_decode_referenced || !_dcp_content->reference_audio())) {
 		auto const entry_point = (*_reel)->main_sound()->entry_point().get_value_or(0);
 		auto data = deinterleave_sound_frame(_sound_reader->get_frame(entry_point + frame), _dcp_content->audio->stream()->channels());
@@ -264,34 +248,14 @@ DCPDecoder::pass()
 
 	_next += ContentTime::from_frames(1, vfr);
 
-	if (_next.frames_round(vfr) >= (*_reel)->duration()) {
-		next_reel();
-		_next = ContentTime();
+	if ((*_reel)->main_picture()) {
+		if (_next.frames_round(vfr) >= (*_reel)->main_picture()->actual_duration()) {
+			next_reel();
+			_next = ContentTime();
+		}
 	}
 
 	return false;
-}
-
-
-void
-DCPDecoder::emit_black(ContentTime time, dcp::Size size)
-{
-	if (!_black_image) {
-		/* Use the same format as the DCP's pictures, since like them this image will have no colour conversion */
-		auto const mpeg2 = _dcp_content->video_encoding() == VideoEncoding::MPEG2;
-		_black_image = make_shared<Image>(mpeg2 ? AV_PIX_FMT_YUV420P : AV_PIX_FMT_XYZ12LE, size, Image::Alignment::PADDED);
-		_black_image->make_black();
-	}
-
-	auto proxy = make_shared<const RawImageProxy>(_black_image);
-
-	if (_dcp_content->video->frame_type() == VideoFrameType::THREE_D) {
-		/* VideoDecoder::emit() can only tell which eye a J2KImageProxy is for */
-		video->Data(ContentVideo(proxy, time, Eyes::LEFT, Part::WHOLE));
-		video->Data(ContentVideo(proxy, time, Eyes::RIGHT, Part::WHOLE));
-	} else {
-		video->emit(film(), proxy, time);
-	}
 }
 
 
@@ -406,28 +370,10 @@ DCPDecoder::pass_texts(
 }
 
 
-/** @return Size of the current reel's picture; if it has none, the size of the DCP's video, or of the film's frame */
-dcp::Size
-DCPDecoder::reel_size() const
-{
-	if (auto picture = (*_reel)->main_picture()) {
-		return picture->asset()->size();
-	}
-
-	if (auto video_content = _dcp_content->video) {
-		if (auto size = video_content->size()) {
-			return *size;
-		}
-	}
-
-	return film()->frame_size();
-}
-
-
 void
 DCPDecoder::next_reel()
 {
-	_offset += (*_reel)->duration();
+	_offset += (*_reel)->main_picture()->actual_duration();
 	++_reel;
 	get_readers();
 }
@@ -472,7 +418,7 @@ DCPDecoder::get_readers()
 		_sound_reader->set_check_hmac(false);
 	}
 
-	if (atmos && (*_reel)->atmos()) {
+	if ((*_reel)->atmos()) {
 		auto asset = (*_reel)->atmos()->asset();
 		_atmos_reader = asset->start_read();
 		_atmos_reader->set_check_hmac(false);
@@ -507,10 +453,10 @@ DCPDecoder::seek(ContentTime t, bool accurate)
 
 	while (
 		_reel != _reels.end() &&
-		pre >= ContentTime::from_frames((*_reel)->duration(), _dcp_content->active_video_frame_rate(film()))
+		pre >= ContentTime::from_frames((*_reel)->main_picture()->actual_duration(), _dcp_content->active_video_frame_rate(film()))
 		) {
 
-		auto rd = ContentTime::from_frames((*_reel)->duration(), _dcp_content->active_video_frame_rate(film()));
+		auto rd = ContentTime::from_frames((*_reel)->main_picture()->actual_duration(), _dcp_content->active_video_frame_rate(film()));
 		pre -= rd;
 		t -= rd;
 		next_reel();
@@ -521,7 +467,7 @@ DCPDecoder::seek(ContentTime t, bool accurate)
 	if (_reel != _reels.end()) {
 		auto const vfr = _dcp_content->active_video_frame_rate(film());
 		for (int i = 0; i < pre_roll_seconds * vfr; ++i) {
-			pass_texts(pre, reel_size());
+			pass_texts(pre, (*_reel)->main_picture()->asset()->size());
 			pre += ContentTime::from_frames(1, vfr);
 		}
 	}
@@ -530,10 +476,10 @@ DCPDecoder::seek(ContentTime t, bool accurate)
 
 	while (
 		_reel != _reels.end() &&
-		t >= ContentTime::from_frames((*_reel)->duration(), _dcp_content->active_video_frame_rate(film()))
+		t >= ContentTime::from_frames((*_reel)->main_picture()->actual_duration(), _dcp_content->active_video_frame_rate(film()))
 		) {
 
-		t -= ContentTime::from_frames((*_reel)->duration(), _dcp_content->active_video_frame_rate(film()));
+		t -= ContentTime::from_frames((*_reel)->main_picture()->actual_duration(), _dcp_content->active_video_frame_rate(film()));
 		next_reel();
 	}
 

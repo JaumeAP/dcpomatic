@@ -24,10 +24,18 @@
 #include "lib/constants.h"
 #include "lib/content_factory.h"
 #include "lib/dcp_content.h"
+#include "lib/dcp_decoder.h"
 #include "lib/dcp_examiner.h"
 #include "lib/film.h"
 #include "lib/ffmpeg_content.h"
+#include "lib/image.h"
+#include "lib/make_dcp.h"
+#include "lib/player.h"
+#include "lib/player_video.h"
 #include "lib/ratio.h"
+#include "lib/transcode_job.h"
+#include "lib/video_content.h"
+#include "lib/video_decoder.h"
 #include "test.h"
 #include <dcp/atmos_asset.h>
 #include <dcp/cpl.h>
@@ -35,12 +43,19 @@
 #include <dcp/reel.h>
 #include <dcp/reel_atmos_asset.h>
 #include <dcp/reel_markers_asset.h>
+#include <dcp/reel_picture_asset.h>
+#include <dcp/reel_smpte_text_asset.h>
+#include <dcp/reel_sound_asset.h>
+#include <dcp/smpte_text_asset.h>
 #include <dcp/types.h>
+#include <dcp/util.h>
+#include <boost/algorithm/string/regex.hpp>
 #include <boost/test/unit_test.hpp>
 #include <set>
 
 
 using std::make_shared;
+using std::shared_ptr;
 using std::string;
 using std::vector;
 
@@ -153,48 +168,191 @@ BOOST_AUTO_TEST_CASE(dcp_default_mapping_hi_vi_test)
 }
 
 
-/** A reel with nothing but Atmos takes its length from the Atmos asset */
-BOOST_AUTO_TEST_CASE(dcp_examiner_atmos_only_reel_test)
+/** DCPs with a reel that has no picture, or with sound in only some reels, are refused */
+BOOST_AUTO_TEST_CASE(dcp_examiner_incomplete_reels_test)
 {
-	boost::filesystem::path const dir = "build/test/dcp_examiner_atmos_only_reel_test";
-	boost::filesystem::remove_all(dir);
-	boost::filesystem::create_directories(dir);
+	auto picture = content_factory("test/data/flat_red.png")[0];
+	auto film = new_test_film("dcp_examiner_incomplete_reels_test", { picture });
+	picture->video->set_length(24);
+	make_and_verify_dcp(film);
+
+	auto const dir = film->dir(film->dcp_name());
+	dcp::DCP source(dir);
+	source.read();
+	BOOST_REQUIRE_EQUAL(source.cpls().size(), 1U);
+	BOOST_REQUIRE_EQUAL(source.cpls()[0]->reels().size(), 1U);
+	auto complete = source.cpls()[0]->reels()[0];
+
 	boost::filesystem::copy_file("test/data/atmos_0.mxf", dir / "atmos.mxf");
+	auto atmos_only = make_shared<dcp::Reel>();
+	atmos_only->add(make_shared<dcp::ReelAtmosAsset>(make_shared<dcp::AtmosAsset>(dir / "atmos.mxf"), 0));
+	auto markers_only = make_shared<dcp::Reel>();
+	auto markers = make_shared<dcp::ReelMarkersAsset>(dcp::Fraction(24, 1));
+	markers->set(dcp::Marker::FFOC, dcp::Time(0, 0, 0, 1, 24));
+	markers_only->add(markers);
+	auto sound_only = make_shared<dcp::Reel>();
+	sound_only->add(complete->main_sound());
+	auto picture_only = make_shared<dcp::Reel>();
+	picture_only->add(complete->main_picture());
 
-	auto asset = make_shared<dcp::AtmosAsset>(dir / "atmos.mxf");
-	auto reel = make_shared<dcp::Reel>();
-	reel->add(make_shared<dcp::ReelAtmosAsset>(asset, 0));
-	auto cpl = make_shared<dcp::CPL>("Atmos only", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
-	cpl->add(reel);
-	dcp::DCP dcp(dir);
-	dcp.add(cpl);
-	dcp.write_xml();
+	/* Write a CPL with the given reels and return the error from examining it, or an empty string */
+	auto examine = [dir](vector<shared_ptr<dcp::Reel>> reels) -> string {
+		auto cpl = make_shared<dcp::CPL>("Reels", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
+		for (auto reel: reels) {
+			cpl->add(reel);
+		}
+		for (auto const& i: boost::filesystem::directory_iterator(dir)) {
+			if (i.path().extension() == ".xml") {
+				boost::filesystem::remove(i.path());
+			}
+		}
+		dcp::DCP dcp(dir);
+		dcp.add(cpl);
+		dcp.write_xml();
+		try {
+			DCPExaminer examiner(make_shared<DCPContent>(dir), false);
+		} catch (DCPError& e) {
+			return e.what();
+		}
+		return {};
+	};
 
-	DCPExaminer examiner(make_shared<DCPContent>(dir), false);
-	BOOST_CHECK(examiner.has_atmos());
-	BOOST_REQUIRE_EQUAL(examiner.reel_lengths().size(), 1U);
-	BOOST_CHECK_EQUAL(examiner.reel_lengths().front(), asset->intrinsic_duration());
+	string const no_picture = "This DCP has a reel with no picture, so it cannot be used.";
+	string const some_sound = "This DCP has sound in only some of its reels, so it cannot be used.";
+
+	BOOST_CHECK_EQUAL(examine({complete, complete}), "");
+	/* No sound at all is allowed */
+	BOOST_CHECK_EQUAL(examine({picture_only, picture_only}), "");
+	BOOST_CHECK_EQUAL(examine({atmos_only, complete}), no_picture);
+	BOOST_CHECK_EQUAL(examine({complete, sound_only}), no_picture);
+	BOOST_CHECK_EQUAL(examine({markers_only}), no_picture);
+	BOOST_CHECK_EQUAL(examine({picture_only, complete}), some_sound);
+	BOOST_CHECK_EQUAL(examine({complete, picture_only}), some_sound);
+
+	/* A DCP with only text can be examined, but not played or used to make another DCP */
+	auto text = make_shared<dcp::SMPTETextAsset>();
+	text->write(dir / "text.mxf");
+	auto text_only = make_shared<dcp::Reel>();
+	text_only->add(make_shared<dcp::ReelSMPTETextAsset>(dcp::TextType::OPEN_SUBTITLE, text, dcp::Fraction(24, 1), 24, 0));
+	BOOST_CHECK_EQUAL(examine({text_only, complete}), no_picture);
+	BOOST_CHECK_EQUAL(examine({text_only}), "");
+	auto text_dcp = make_shared<DCPContent>(dir);
+	auto text_film = new_test_film("dcp_examiner_incomplete_reels_test_text", { text_dcp, content_factory("test/data/flat_red.png")[0] });
+	Player player(text_film, Image::Alignment::COMPACT, false);
+	player.seek(dcpomatic::DCPTime(), true);
+	while (!player.pass()) {}
+	BOOST_CHECK_EXCEPTION(
+		make_dcp(text_film, TranscodeJob::ChangedBehaviour::IGNORE),
+		std::runtime_error,
+		[](std::runtime_error const& e) { return string(e.what()) == "Some of your content is a DCP with no picture"; }
+		);
 }
 
 
-/** A reel with nothing but markers takes its length from them */
-BOOST_AUTO_TEST_CASE(dcp_examiner_markers_only_reel_test)
+/** A DCP carries on using its CPL until another one has been examined and accepted */
+BOOST_AUTO_TEST_CASE(change_cpl_test)
 {
-	boost::filesystem::path const dir = "build/test/dcp_examiner_markers_only_reel_test";
-	boost::filesystem::remove_all(dir);
-	boost::filesystem::create_directories(dir);
+	auto picture = content_factory("test/data/flat_red.png")[0];
+	auto film = new_test_film("change_cpl_test", { picture });
+	picture->video->set_length(24);
+	make_and_verify_dcp(film);
 
-	auto markers = make_shared<dcp::ReelMarkersAsset>(dcp::Fraction(24, 1));
-	markers->set(dcp::Marker::FFOC, dcp::Time(0, 0, 1, 0, 24));
-	auto reel = make_shared<dcp::Reel>();
-	reel->add(markers);
-	auto cpl = make_shared<dcp::CPL>("Markers only", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
-	cpl->add(reel);
+	auto const dir = film->dir(film->dcp_name());
+	auto dcp_content = make_shared<DCPContent>(dir);
+	auto film2 = new_test_film("change_cpl_test2", { dcp_content });
+
 	dcp::DCP dcp(dir);
-	dcp.add(cpl);
+	dcp.read();
+	BOOST_REQUIRE_EQUAL(dcp.cpls().size(), 1U);
+	auto reel = dcp.cpls()[0]->reels()[0];
+	auto sound_only = make_shared<dcp::Reel>();
+	sound_only->add(reel->main_sound());
+	auto picture_only = make_shared<dcp::Reel>();
+	picture_only->add(reel->main_picture());
+
+	auto add_cpl = [&dcp](vector<shared_ptr<dcp::Reel>> reels) {
+		auto cpl = make_shared<dcp::CPL>("Reels", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
+		for (auto i: reels) {
+			cpl->add(i);
+		}
+		dcp.add(cpl);
+		return cpl->id();
+	};
+
+	auto text = make_shared<dcp::SMPTETextAsset>();
+	text->write(dir / "text.mxf");
+	auto text_only = make_shared<dcp::Reel>();
+	text_only->add(make_shared<dcp::ReelSMPTETextAsset>(dcp::TextType::OPEN_SUBTITLE, text, dcp::Fraction(24, 1), 24, 0));
+
+	auto const good = dcp.cpls()[0]->id();
+	auto const another = add_cpl({reel, reel});
+	auto const refused = vector<string>{
+		add_cpl({sound_only, reel}),
+		add_cpl({reel, picture_only}),
+		add_cpl({picture_only}),
+		add_cpl({text_only})
+	};
 	dcp.write_xml();
 
-	DCPExaminer examiner(make_shared<DCPContent>(dir), false);
-	BOOST_REQUIRE_EQUAL(examiner.reel_lengths().size(), 1U);
-	BOOST_CHECK_EQUAL(examiner.reel_lengths().front(), markers->actual_duration());
+	int changes = 0;
+	dcp_content->Change.connect([&changes](ChangeType type, int property, bool) {
+		if (type == ChangeType::DONE && property == DCPContentProperty::CPL) {
+			++changes;
+		}
+	});
+
+	auto play = [film2](int frames) {
+		Player player(film2, Image::Alignment::COMPACT, false);
+		int video = 0;
+		player.Video.connect([&video](shared_ptr<PlayerVideo> frame, dcpomatic::DCPTime) {
+			/* It must be from the DCP, not black to fill a gap */
+			BOOST_CHECK(frame->has_j2k());
+			++video;
+		});
+		while (!player.pass()) {}
+		BOOST_CHECK_EQUAL(video, frames);
+	};
+
+	for (auto const& id: refused) {
+		dcp_content->set_cpl(id);
+		BOOST_CHECK_EQUAL(dcp_content->cpl().get_value_or(""), good);
+		play(24);
+		BOOST_CHECK_THROW(dcp_content->examine({}, false), DCPError);
+		BOOST_CHECK_EQUAL(dcp_content->cpl().get_value_or(""), good);
+		play(24);
+		/* The refused CPL has been forgotten */
+		dcp_content->examine({}, false);
+		BOOST_CHECK_EQUAL(dcp_content->cpl().get_value_or(""), good);
+	}
+
+	dcp_content->set_cpl(another);
+	dcp_content->examine({}, false);
+	BOOST_CHECK_EQUAL(dcp_content->cpl().get_value_or(""), another);
+	BOOST_CHECK_EQUAL(changes, 1);
+	play(48);
+}
+
+
+/** Play a DCP whose CPL does not give the <Duration> of its assets, which is optional */
+BOOST_AUTO_TEST_CASE(play_dcp_with_no_duration_test)
+{
+	auto picture = content_factory("test/data/flat_red.png")[0];
+	auto film = new_test_film("play_dcp_with_no_duration_test", { picture });
+	picture->video->set_length(24);
+	make_and_verify_dcp(film);
+
+	auto const dir = film->dir(film->dcp_name());
+	auto const cpl = find_file(dir, "cpl_");
+	auto xml = dcp::file_to_string(cpl);
+	boost::algorithm::erase_all_regex(xml, boost::regex("<Duration>[0-9]+</Duration>"));
+	dcp::write_string_to_file(xml, cpl);
+
+	auto content = make_shared<DCPContent>(dir);
+	auto film2 = new_test_film("play_dcp_with_no_duration_test2", { content });
+	/* Look at the decoder, as Player would repeat the last frame to fill a gap at the end */
+	DCPDecoder decoder(film2, content, false, false, {});
+	int video = 0;
+	decoder.video->Data.connect([&video](ContentVideo) { ++video; });
+	while (!decoder.pass()) {}
+	BOOST_CHECK_EQUAL(video, 24);
 }

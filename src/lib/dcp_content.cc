@@ -275,6 +275,13 @@ DCPContent::examine(shared_ptr<Job> job, bool tolerant)
 	bool const needed_assets = needs_assets();
 	bool const needed_kdm = needs_kdm();
 	string const old_name = name();
+	auto const old_cpl = cpl();
+
+	optional<string> requested_cpl;
+	{
+		boost::mutex::scoped_lock lm(_mutex);
+		std::swap(requested_cpl, _requested_cpl);
+	}
 
 	ContentChangeSignalDespatcher::instance()->suspend();
 	dcp::ScopeGuard sg = []() {
@@ -291,7 +298,17 @@ DCPContent::examine(shared_ptr<Job> job, bool tolerant)
 	}
 	Content::examine(job, tolerant);
 
-	auto examiner = make_shared<DCPExaminer>(shared_from_this(), tolerant);
+	auto examiner = std::make_shared<DCPExaminer>(shared_from_this(), tolerant, requested_cpl);
+
+	/* Other things expect our video and audio not to go away */
+	if (video && !examiner->has_video()) {
+		throw DCPError(_("This CPL has no picture, so it cannot be used."));
+	}
+	if (audio && !examiner->has_audio()) {
+		throw DCPError(_("This CPL has no sound, unlike the one that is being used, so it cannot be used instead."));
+	}
+
+	ContentChangeSignaller cc_cpl(this, DCPContentProperty::CPL);
 
 	if (examiner->has_video()) {
 		{
@@ -402,6 +419,10 @@ DCPContent::examine(shared_ptr<Job> job, bool tolerant)
 
 	if (old_name == name()) {
 		cc_name.abort();
+	}
+
+	if (old_cpl == cpl()) {
+		cc_cpl.abort();
 	}
 
 	if (video) {
@@ -654,7 +675,7 @@ DCPContent::add_ov(boost::filesystem::path ov)
 bool
 DCPContent::can_be_played() const
 {
-	return !needs_kdm() && !needs_assets();
+	return video && !needs_kdm() && !needs_assets();
 }
 
 bool
@@ -1041,15 +1062,12 @@ DCPContent::take_settings_from(shared_ptr<const Content> c)
 	_reference_text = dc->_reference_text;
 }
 
+/** Ask for a different CPL to be used.  This has no effect until examine() is called and accepts the CPL */
 void
 DCPContent::set_cpl(string id)
 {
-	ContentChangeSignaller cc(this, DCPContentProperty::CPL);
-
-	{
-		boost::mutex::scoped_lock lm(_mutex);
-		_cpl = id;
-	}
+	boost::mutex::scoped_lock lm(_mutex);
+	_requested_cpl = id;
 }
 
 bool
@@ -1087,8 +1105,8 @@ DCPContent::check_font_ids()
 	 * hash, or from a version between 2.16.15 and 2.17.17) so we'll get an
 	 * error if we don't clear them out first.
 	 */
-	text[0]->clear_fonts();
 	DCPExaminer examiner(shared_from_this(), true);
+	text[0]->clear_fonts();
 	examiner.add_fonts(text[0]);
 }
 
