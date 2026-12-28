@@ -31,6 +31,7 @@
 #include <dcp/types.h>
 #include <boost/optional.hpp>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 
@@ -74,6 +75,10 @@ int v210_row_bytes(int width);
  *  Y'CbCr ('v210') frame of size frame with Rec. 709 video levels, centred, with black around it.
  */
 void pack_v210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes);
+
+
+/** Write a timecode, in white on a black box, near the bottom of an RGB48LE image */
+void burn_timecode(Image& image, std::string const& timecode);
 
 
 #endif

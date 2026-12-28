@@ -315,6 +315,7 @@ Butler::seek_unlocked(DCPTime position, bool accurate)
 	_video.clear();
 	_audio.clear();
 	_closed_caption.clear();
+	Buffered({}, {});
 
 	_summon.notify_all();
 }
@@ -351,16 +352,20 @@ catch (...)
 void
 Butler::video(shared_ptr<PlayerVideo> video, DCPTime time)
 {
-	boost::mutex::scoped_lock lm(_mutex);
+	{
+		boost::mutex::scoped_lock lm(_mutex);
 
-	if (_pending_seek_position || _disable_video) {
-		/* Don't store any video in these cases */
-		return;
+		if (_pending_seek_position || _disable_video) {
+			/* Don't store any video in these cases */
+			return;
+		}
+
+		dcpomatic::post(_prepare_context, bind(&Butler::prepare, this, weak_ptr<PlayerVideo>(video)));
+
+		_video.put(video, time);
 	}
 
-	dcpomatic::post(_prepare_context, bind(&Butler::prepare, this, weak_ptr<PlayerVideo>(video)));
-
-	_video.put(video, time);
+	Buffered(video, time);
 }
 
 
@@ -418,6 +423,10 @@ Butler::player_change(ChangeType type, int property, bool frequent)
 			auto film = _film.lock();
 			if (film) {
 				_video.reset_metadata(film, _player.video_container_size());
+				/* Anybody keeping their own copies must make them again */
+				for (auto const& i: _video.frames()) {
+					Buffered(i.first, i.second);
+				}
 			}
 		}
 		return;

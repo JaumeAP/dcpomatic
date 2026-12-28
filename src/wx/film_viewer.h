@@ -135,6 +135,9 @@ public:
 	void set_outline_content(bool o);
 	void set_outline_subtitles(boost::optional<dcpomatic::Rect<double>>);
 	void set_eyes(Eyes e);
+	Eyes eyes() const {
+		return _video_view->eyes();
+	}
 	void set_pad_black(bool p);
 	void set_optimisation(Optimisation o);
 	void set_crop_guess(dcpomatic::Rect<float> crop);
@@ -187,7 +190,11 @@ public:
 	 *  nothing to show.
 	 */
 	boost::signals2::signal<void ()> ImageChanged;
+	/** As Butler::Buffered; emitted from the butler's thread or the GUI thread */
+	boost::signals2::signal<void (std::shared_ptr<PlayerVideo>, dcpomatic::DCPTime)> Buffered;
 	std::shared_ptr<const PlayerVideo> last_image() const;
+	/** The eye shown for 3D films is about to change */
+	boost::signals2::signal<void (Eyes)> EyesChanged;
 
 	boost::signals2::signal<void ()> Started;
 	boost::signals2::signal<void ()> Stopped;

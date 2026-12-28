@@ -20,11 +20,13 @@
 
 
 #include "lib/decklink_frame.h"
+#include "lib/util.h"
 #include "lib/content_factory.h"
 #include "lib/film.h"
 #include "lib/player.h"
 #include "lib/player_video.h"
 #include "lib/text_content.h"
+#include "lib/raw_image_proxy.h"
 #include "test.h"
 #include "lib/image.h"
 #include <boost/test/unit_test.hpp>
@@ -127,9 +129,12 @@ BOOST_AUTO_TEST_CASE(pack_v210_test)
 	vector<uint8_t> out(row_bytes * 2, 0xaa);
 	pack_v210(image, { 6, 2 }, out.data(), row_bytes);
 
-	auto word = [&](int y, int i) {
-		auto p = out.data() + y * row_bytes + i * 4;
+	auto word_at = [row_bytes](vector<uint8_t> const& buffer, int y, int i) {
+		auto p = buffer.data() + y * row_bytes + i * 4;
 		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+	};
+	auto word = [&](int y, int i) {
+		return word_at(out, y, i);
 	};
 	auto pack = [](uint32_t a, uint32_t b, uint32_t c) {
 		return a | (b << 10) | (c << 20);
@@ -159,8 +164,7 @@ BOOST_AUTO_TEST_CASE(pack_v210_test)
 	vector<uint8_t> red_out(row_bytes, 0xaa);
 	pack_v210(red, { 6, 1 }, red_out.data(), row_bytes);
 	auto red_word = [&](int i) {
-		auto p = red_out.data() + i * 4;
-		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+		return word_at(red_out, 0, i);
 	};
 	BOOST_CHECK_EQUAL(red_word(0), pack(409, 250, 960));
 	BOOST_CHECK_EQUAL(red_word(1), pack(250, 409, 250));
@@ -264,4 +268,34 @@ BOOST_AUTO_TEST_CASE(player_video_copy_for_size_test)
 	BOOST_CHECK_EQUAL(full->text()->position.x, std::lrint(small->text()->position.x * factor));
 	BOOST_CHECK_EQUAL(full->text()->image->size().width, std::lrint(small->text()->image->size().width * factor));
 	BOOST_CHECK(full->image(force(AV_PIX_FMT_RGB48LE), VideoRange::FULL, false)->size() == film->frame_size());
+}
+
+
+/** The timecode is written in white on black near the bottom of the picture, and nowhere else */
+BOOST_AUTO_TEST_CASE(burn_timecode_test)
+{
+	Image image(AV_PIX_FMT_RGB48LE, dcp::Size(1998, 1080), Image::Alignment::COMPACT);
+	image.make_black();
+	for (int i = 0; i < image.stride()[0] * 1080 / 2; ++i) {
+		reinterpret_cast<uint16_t*>(image.data()[0])[i] = 0x1000;
+	}
+
+	burn_timecode(image, "01:00:00:00");
+
+	auto value = [&image](int x, int y) {
+		return reinterpret_cast<uint16_t const*>(image.data()[0] + y * image.stride()[0])[x * 3];
+	};
+
+	/* A dot is 1998 / 160 = 12 pixels; the box is 45 dots by 7, centred, 54 lines above the bottom */
+	int const left = (1998 - 45 * 12) / 2;
+	int const top = 1080 - 7 * 12 - 54;
+	BOOST_CHECK_EQUAL(value(0, 0), 0x1000);
+	BOOST_CHECK_EQUAL(value(left - 1, top), 0x1000);
+	BOOST_CHECK_EQUAL(value(left, top - 1), 0x1000);
+	/* Border */
+	BOOST_CHECK_EQUAL(value(left, top), 0);
+	/* Top left dot of the first 0 */
+	BOOST_CHECK_EQUAL(value(left + 12, top + 12), 0xffff);
+	/* Its middle is empty */
+	BOOST_CHECK_EQUAL(value(left + 24, top + 24), 0);
 }

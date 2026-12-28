@@ -23,13 +23,14 @@
 #define DCPOMATIC_VIEWER_DECKLINK_OUTPUT_H
 
 
+#include "decklink_output.h"
 #include <boost/optional.hpp>
 #include <boost/signals2.hpp>
+#include <boost/thread/mutex.hpp>
 #include <memory>
 #include <string>
 
 
-class DeckLinkOutput;
 class FilmViewer;
 class wxWindow;
 
@@ -47,18 +48,29 @@ public:
 	ViewerDeckLinkOutput& operator=(ViewerDeckLinkOutput const&) = delete;
 
 private:
+	/** Shared with the butler's thread, which may still be in our slot as we are destroyed */
+	struct Device
+	{
+		boost::mutex mutex;
+		std::unique_ptr<DeckLinkOutput> output;
+	};
+
 	void config_changed();
 	void setup();
+	void rebuffer();
 	void update();
+	void stopped();
 
 	wxWindow* _parent;
 	FilmViewer& _viewer;
-	std::unique_ptr<DeckLinkOutput> _output;
-	/** The device _output was set up for */
+	std::shared_ptr<Device> _device_output = std::make_shared<Device>();
+	/** The settings that the output was set up for */
 	boost::optional<std::string> _device;
-	/** Whether _output was set up for dual link */
-	bool _dual_link = false;
+	DeckLinkOutput::Settings _settings;
 	boost::signals2::scoped_connection _image_changed;
+	boost::signals2::scoped_connection _buffered;
+	boost::signals2::scoped_connection _eyes_changed;
+	boost::signals2::scoped_connection _stopped;
 	boost::signals2::scoped_connection _config_changed;
 };
 

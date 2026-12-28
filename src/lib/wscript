@@ -94,6 +94,8 @@ sources = """
           dcpomatic_socket.cc
           dcpomatic_time.cc
           decklink_frame.cc
+          decklink_image.cc
+          decklink_queue.cc
           decoder.cc
           decoder_factory.cc
           decoder_part.cc

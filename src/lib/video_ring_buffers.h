@@ -25,6 +25,7 @@
 
 #include "dcpomatic_time.h"
 #include "player_video.h"
+#include <vector>
 #include <boost/thread/mutex.hpp>
 #include <utility>
 
@@ -48,6 +49,8 @@ public:
 	Frame size() const;
 	bool empty() const;
 
+	/** @return the frames that we have, in order */
+	std::vector<std::pair<std::shared_ptr<PlayerVideo>, dcpomatic::DCPTime>> frames() const;
 	void reset_metadata(std::shared_ptr<const Film> film, dcp::Size player_video_container_size);
 
 	std::pair<size_t, std::string> memory_used() const;

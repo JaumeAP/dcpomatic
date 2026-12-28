@@ -125,6 +125,11 @@ public:
 		_length = len;
 	}
 
+	Eyes eyes() const {
+		boost::mutex::scoped_lock lm(_mutex);
+		return _eyes;
+	}
+
 	void set_eyes(Eyes eyes) {
 		boost::mutex::scoped_lock lm(_mutex);
 		_eyes = eyes;

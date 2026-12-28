@@ -22,6 +22,7 @@
 #include "dcpomatic_assert.h"
 #include "decklink_frame.h"
 #include "image.h"
+#include <fmt/format.h>
 #include <algorithm>
 #include <cmath>
 
@@ -43,6 +44,59 @@ choose_decklink_mode(vector<DeckLinkMode> const& modes, dcp::Size size, int fram
 		}
 	}
 	return best;
+}
+
+
+namespace {
+
+
+/** An RGB48LE image centred in a frame at least as big */
+class Placed
+{
+public:
+	Placed(Image const& image, dcp::Size frame)
+		: _image(image)
+		, _size(image.size())
+		, _x((frame.width - _size.width) / 2)
+		, _y((frame.height - _size.height) / 2)
+	{
+		DCPOMATIC_ASSERT(image.pixel_format() == AV_PIX_FMT_RGB48LE);
+		DCPOMATIC_ASSERT(_size.width <= frame.width && _size.height <= frame.height);
+	}
+
+	/** @return the image's row which is on row y of the frame, or nullptr */
+	uint8_t const* row(int y) const
+	{
+		auto const image_y = y - _y;
+		return image_y < 0 || image_y >= _size.height ? nullptr : _image.data()[0] + image_y * _image.stride()[0];
+	}
+
+	/** @return the column of the frame where the image starts */
+	int x() const {
+		return _x;
+	}
+
+	int width() const {
+		return _size.width;
+	}
+
+private:
+	Image const& _image;
+	dcp::Size _size;
+	int _x;
+	int _y;
+};
+
+
+}
+
+
+/** @return component c (0 for R, 1 for G, 2 for B) of pixel x of an RGB48LE row */
+static uint16_t
+component(uint8_t const* row, int x, int c)
+{
+	auto const p = row + (x * 3 + c) * 2;
+	return p[0] | (p[1] << 8);
 }
 
 
@@ -74,12 +128,7 @@ write_big_endian(uint8_t* p, uint32_t word)
 void
 pack_r210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
 {
-	DCPOMATIC_ASSERT(image.pixel_format() == AV_PIX_FMT_RGB48LE);
-	auto const size = image.size();
-	DCPOMATIC_ASSERT(size.width <= frame.width && size.height <= frame.height);
-
-	int const x_offset = (frame.width - size.width) / 2;
-	int const y_offset = (frame.height - size.height) / 2;
+	Placed const placed(image, frame);
 	uint32_t const black = (64 << 20) | (64 << 10) | 64;
 
 	for (int y = 0; y < frame.height; ++y) {
@@ -87,17 +136,15 @@ pack_r210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
 		for (int x = 0; x < frame.width; ++x) {
 			write_big_endian(row + x * 4, black);
 		}
-		int const image_y = y - y_offset;
-		if (image_y < 0 || image_y >= size.height) {
+		auto const in = placed.row(y);
+		if (!in) {
 			continue;
 		}
-		auto in = image.data()[0] + image_y * image.stride()[0];
-		for (int x = 0; x < size.width; ++x) {
-			auto const r = in[0] | (in[1] << 8);
-			auto const g = in[2] | (in[3] << 8);
-			auto const b = in[4] | (in[5] << 8);
-			write_big_endian(row + (x + x_offset) * 4, (video_level(r) << 20) | (video_level(g) << 10) | video_level(b));
-			in += 6;
+		for (int x = 0; x < placed.width(); ++x) {
+			write_big_endian(
+				row + (x + placed.x()) * 4,
+				(video_level(component(in, x, 0)) << 20) | (video_level(component(in, x, 1)) << 10) | video_level(component(in, x, 2))
+				);
 		}
 	}
 }
@@ -113,30 +160,23 @@ r12l_row_bytes(int width)
 void
 pack_r12l(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
 {
-	DCPOMATIC_ASSERT(image.pixel_format() == AV_PIX_FMT_RGB48LE);
-	auto const size = image.size();
-	DCPOMATIC_ASSERT(size.width <= frame.width && size.height <= frame.height);
-
-	int const x_offset = (frame.width - size.width) / 2;
-	int const y_offset = (frame.height - size.height) / 2;
+	Placed const placed(image, frame);
 
 	for (int y = 0; y < frame.height; ++y) {
 		auto row = out + y * out_row_bytes;
 		std::fill(row, row + out_row_bytes, 0);
-		int const image_y = y - y_offset;
-		if (image_y < 0 || image_y >= size.height) {
+		auto const in = placed.row(y);
+		if (!in) {
 			continue;
 		}
 
 		/* R, G and B of each pixel follow each other, 12 bits each, filling the bytes from their lowest bit:
 		 * 8 pixels in 36 bytes.
 		 */
-		auto in = image.data()[0] + image_y * image.stride()[0];
-		for (int x = 0; x < size.width; ++x) {
-			for (int component = 0; component < 3; ++component) {
-				uint32_t const v16 = in[0] | (in[1] << 8);
-				uint32_t const v12 = (v16 * 4095 + 32767) / 65535;
-				int const bit = ((x + x_offset) * 3 + component) * 12;
+		for (int x = 0; x < placed.width(); ++x) {
+			for (int c = 0; c < 3; ++c) {
+				uint32_t const v12 = (component(in, x, c) * 4095U + 32767) / 65535;
+				int const bit = ((x + placed.x()) * 3 + c) * 12;
 				auto p = row + bit / 8;
 				if (bit % 8 == 0) {
 					p[0] = v12 & 0xff;
@@ -145,7 +185,6 @@ pack_r12l(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
 					p[0] |= (v12 & 0xf) << 4;
 					p[1] = v12 >> 4;
 				}
-				in += 2;
 			}
 		}
 	}
@@ -181,8 +220,8 @@ rec709(uint16_t r, uint16_t g, uint16_t b)
 	double const y = 0.2126 * rn + 0.7152 * gn + 0.0722 * bn;
 	return {
 		static_cast<uint32_t>(std::lrint(64 + 876 * y)),
-		static_cast<uint32_t>(std::lrint(512 + 448 * (bn - y) / 1.8556 * 2)),
-		static_cast<uint32_t>(std::lrint(512 + 448 * (rn - y) / 1.5748 * 2))
+		static_cast<uint32_t>(std::lrint(512 + 896 * (bn - y) / 1.8556)),
+		static_cast<uint32_t>(std::lrint(512 + 896 * (rn - y) / 1.5748))
 	};
 }
 
@@ -200,12 +239,7 @@ write_little_endian(uint8_t* p, uint32_t word)
 void
 pack_v210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
 {
-	DCPOMATIC_ASSERT(image.pixel_format() == AV_PIX_FMT_RGB48LE);
-	auto const size = image.size();
-	DCPOMATIC_ASSERT(size.width <= frame.width && size.height <= frame.height);
-
-	int const x_offset = (frame.width - size.width) / 2;
-	int const y_offset = (frame.height - size.height) / 2;
+	Placed const placed(image, frame);
 	/* Each 16 bytes of a row hold 6 pixels */
 	int const groups = out_row_bytes / 16;
 	YCbCr const black = { 64, 512, 512 };
@@ -213,12 +247,9 @@ pack_v210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
 
 	for (int y = 0; y < frame.height; ++y) {
 		std::fill(line.begin(), line.end(), black);
-		int const image_y = y - y_offset;
-		if (image_y >= 0 && image_y < size.height) {
-			auto in = image.data()[0] + image_y * image.stride()[0];
-			for (int x = 0; x < size.width; ++x) {
-				line[x + x_offset] = rec709(in[0] | (in[1] << 8), in[2] | (in[3] << 8), in[4] | (in[5] << 8));
-				in += 6;
+		if (auto const in = placed.row(y)) {
+			for (int x = 0; x < placed.width(); ++x) {
+				line[x + placed.x()] = rec709(component(in, x, 0), component(in, x, 1), component(in, x, 2));
 			}
 		}
 
@@ -237,6 +268,48 @@ pack_v210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
 			write_little_endian(words + 4, p[1].y | (c2.cb << 10) | (p[2].y << 20));
 			write_little_endian(words + 8, c2.cr | (p[3].y << 10) | (c4.cb << 20));
 			write_little_endian(words + 12, p[4].y | (c4.cr << 10) | (p[5].y << 20));
+		}
+	}
+}
+
+
+void
+burn_timecode(Image& image, std::string const& text)
+{
+	DCPOMATIC_ASSERT(image.pixel_format() == AV_PIX_FMT_RGB48LE);
+
+	/* The digits 0 to 9 and a colon, each 5 rows of 3 dots, the top row in the highest bits */
+	static uint16_t const glyphs[] = {
+		0x7b6f, 0x2c97, 0x73e7, 0x73cf, 0x5bc9, 0x79cf, 0x79ef, 0x7249, 0x7bef, 0x7bcf, 0x0410
+	};
+
+	auto const size = image.size();
+	/* The size of a dot, so that the box is a little over a quarter of the width of a 2K picture */
+	auto const dot = std::max(1, size.width / 160);
+	auto const width = static_cast<int>(text.length() * 4 + 1) * dot;
+	auto const height = 7 * dot;
+	auto const left = (size.width - width) / 2;
+	auto const top = size.height - height - size.height / 20;
+	if (left < 0 || top < 0) {
+		return;
+	}
+
+	for (int y = 0; y < height; ++y) {
+		auto row = reinterpret_cast<uint16_t*>(image.data()[0] + (top + y) * image.stride()[0]) + left * 3;
+		for (int x = 0; x < width; ++x) {
+			/* Which dot of which character this is, leaving a border of one dot and one between characters */
+			auto const dot_x = x / dot - 1;
+			auto const dot_y = y / dot - 1;
+			bool lit = false;
+			if (dot_x >= 0 && dot_y >= 0 && dot_y < 5 && dot_x % 4 < 3 && dot_x / 4 < static_cast<int>(text.length())) {
+				auto const character = text[dot_x / 4];
+				auto const glyph = glyphs[character == ':' ? 10 : character - '0'];
+				lit = glyph & (1 << (14 - (dot_y * 3 + dot_x % 4)));
+			}
+			auto const value = lit ? 0xffff : 0;
+			*row++ = value;
+			*row++ = value;
+			*row++ = value;
 		}
 	}
 }

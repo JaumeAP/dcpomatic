@@ -714,6 +714,26 @@ public:
 		return _decklink_dual_link;
 	}
 
+	/** @return true if one SDI link to the Blackmagic DeckLink device should carry RGB 4:4:4 */
+	bool decklink_444() const {
+		return _decklink_444;
+	}
+
+	/** @return milliseconds by which the Blackmagic DeckLink device's picture should be delayed after the sound */
+	int decklink_offset() const {
+		return _decklink_offset;
+	}
+
+	/** @return true to write the timecode on the Blackmagic DeckLink device's picture */
+	bool decklink_burn_timecode() const {
+		return _decklink_burn_timecode;
+	}
+
+	/** @return true to show 3D films on the Blackmagic device as red/cyan anaglyph, false to show one eye */
+	bool decklink_anaglyph() const {
+		return _decklink_anaglyph;
+	}
+
 	int player_http_server_port() const {
 		return _player_http_server_port;
 	}
@@ -1312,6 +1332,22 @@ public:
 		maybe_set(_decklink_dual_link, dual_link);
 	}
 
+	void set_decklink_444(bool rgb_444) {
+		maybe_set(_decklink_444, rgb_444);
+	}
+
+	void set_decklink_offset(int offset) {
+		maybe_set(_decklink_offset, offset);
+	}
+
+	void set_decklink_anaglyph(bool anaglyph) {
+		maybe_set(_decklink_anaglyph, anaglyph);
+	}
+
+	void set_decklink_burn_timecode(bool burn) {
+		maybe_set(_decklink_burn_timecode, burn);
+	}
+
 	void set_player_http_server_port(int port) {
 		maybe_set(_player_http_server_port, port);
 	}
@@ -1581,6 +1617,10 @@ private:
 	int _player_http_server_port;
 	boost::optional<std::string> _decklink_output;
 	bool _decklink_dual_link;
+	bool _decklink_444;
+	int _decklink_offset;
+	bool _decklink_burn_timecode;
+	bool _decklink_anaglyph;
 	bool _relative_paths;
 	bool _layout_for_short_screen;
 	bool _enable_gpu;

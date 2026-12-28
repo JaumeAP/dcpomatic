@@ -219,6 +219,10 @@ Config::set_defaults()
 	_player_http_server_port = 8080;
 	_decklink_output = boost::none;
 	_decklink_dual_link = false;
+	_decklink_444 = false;
+	_decklink_offset = 0;
+	_decklink_burn_timecode = false;
+	_decklink_anaglyph = false;
 	_relative_paths = false;
 	_layout_for_short_screen = false;
 	_enable_gpu = false;
@@ -768,6 +772,10 @@ try
 	/* The PlayerDeckLink* XML names are kept for existing config files */
 	_decklink_output = f.optional_string_child("PlayerDeckLinkOutput");
 	_decklink_dual_link = f.optional_bool_child("PlayerDeckLinkDualLink").get_value_or(false);
+	_decklink_444 = f.optional_bool_child("DeckLink444").get_value_or(false);
+	_decklink_offset = f.optional_number_child<int>("DeckLinkOffset").get_value_or(0);
+	_decklink_burn_timecode = f.optional_bool_child("DeckLinkBurnTimecode").get_value_or(false);
+	_decklink_anaglyph = f.optional_bool_child("DeckLinkAnaglyph").get_value_or(false);
 	_relative_paths = f.optional_bool_child("RelativePaths").get_value_or(false);
 	_layout_for_short_screen = f.optional_bool_child("LayoutForShortScreen").get_value_or(false);
 	_enable_gpu = f.optional_bool_child("EnableGPU").get_value_or(false);
@@ -1284,6 +1292,28 @@ Config::write_config() const
 		 * absent otherwise.
 		 */
 		cxml::add_text_child(root, "PlayerDeckLinkDualLink", "1");
+	}
+	if (_decklink_444) {
+		/* [XML] DeckLink444 1 if a single SDI link to the Blackmagic DeckLink device should carry RGB 4:4:4;
+		 * absent otherwise.
+		 */
+		cxml::add_text_child(root, "DeckLink444", "1");
+	}
+	if (_decklink_offset) {
+		/* [XML] DeckLinkOffset Milliseconds by which the Blackmagic DeckLink device's picture is delayed
+		 * after the sound (negative to show it earlier); absent for 0.
+		 */
+		cxml::add_text_child(root, "DeckLinkOffset", fmt::to_string(_decklink_offset));
+	}
+	if (_decklink_anaglyph) {
+		/* [XML] DeckLinkAnaglyph 1 to show 3D films on the Blackmagic device as red/cyan anaglyph */
+		cxml::add_text_child(root, "DeckLinkAnaglyph", "1");
+	}
+	if (_decklink_burn_timecode) {
+		/* [XML] DeckLinkBurnTimecode 1 if the timecode should be written on the Blackmagic DeckLink device's picture;
+		 * absent otherwise.
+		 */
+		cxml::add_text_child(root, "DeckLinkBurnTimecode", "1");
 	}
 	/* [XML] RelativePaths 1 to write relative paths to project metadata files, 0 to use absolute paths */
 	cxml::add_text_child(root, "RelativePaths", _relative_paths ? "1" : "0");
