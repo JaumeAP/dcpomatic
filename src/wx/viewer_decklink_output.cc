@@ -24,10 +24,12 @@
 #include "wx_util.h"
 #include "lib/config.h"
 #include "lib/film.h"
+#include "lib/video_content.h"
 #include <boost/bind/bind.hpp>
 
 
 using std::make_unique;
+using namespace boost::placeholders;
 
 
 ViewerDeckLinkOutput::ViewerDeckLinkOutput(wxWindow* parent, FilmViewer& viewer)
@@ -163,6 +165,13 @@ ViewerDeckLinkOutput::update()
 
 	auto film = _viewer.film();
 	output->set_film(film);
+	if (film != _film) {
+		_film = film;
+		_content_changed.disconnect();
+		if (film) {
+			_content_changed = film->ContentChange.connect(boost::bind(&ViewerDeckLinkOutput::content_changed, this, _1, _2, _3));
+		}
+	}
 	auto image = _viewer.last_image();
 	/* The GL thread may give us a last frame of a film which has just been closed or emptied */
 	if (!film || film->length() == dcpomatic::DCPTime() || !image) {
@@ -171,6 +180,21 @@ ViewerDeckLinkOutput::update()
 		output->playing(_viewer.time(), static_cast<bool>(_viewer.audio_time()));
 	} else {
 		output->show(image, _viewer.position());
+	}
+}
+
+
+void
+ViewerDeckLinkOutput::content_changed(ChangeType type, int property, bool frequent)
+{
+	/* The viewer does not buffer its frames again after a crop change, but an anaglyph which is not
+	 * being played is made from them.
+	 */
+	if (
+		type == ChangeType::DONE && property == VideoContentProperty::CROP && !frequent &&
+		_settings.anaglyph && !_viewer.playing() && _viewer.film() && _viewer.film()->three_d() && _device_output->output
+	   ) {
+		rebuffer();
 	}
 }
 
