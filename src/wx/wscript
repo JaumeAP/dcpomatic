@@ -357,7 +357,7 @@ def build(bld):
     if bld.env.TARGET_OSX:
         obj.framework = ['CoreAudio', 'CoreFoundation', 'OpenGL']
         obj.source += ' i18n_setup_osx.cc'
-        # The player's Blackmagic DeckLink output (the SDK's dispatch file loads the driver at run time)
+        # The viewer's Blackmagic DeckLink output (the SDK's dispatch file loads the driver at run time)
         obj.source += ' decklink_output.cc decklink_preferences_page.cc viewer_decklink_output.cc decklink-sdk/mac/DeckLinkAPIDispatch.cpp'
     obj.use = 'libdcpomatic2'
     obj.target = 'dcpomatic2-wx'

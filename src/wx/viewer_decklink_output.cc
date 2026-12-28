@@ -24,6 +24,7 @@
 #include "viewer_decklink_output.h"
 #include "wx_util.h"
 #include "lib/config.h"
+#include "lib/film.h"
 #include <boost/bind/bind.hpp>
 
 
@@ -35,11 +36,6 @@ ViewerDeckLinkOutput::ViewerDeckLinkOutput(wxWindow* parent, FilmViewer& viewer)
 	, _viewer(viewer)
 {
 	_image_changed = _viewer.ImageChanged.connect(boost::bind(&ViewerDeckLinkOutput::update, this));
-	_cleared = _viewer.Cleared.connect([this]() {
-		if (_output) {
-			_output->show_black();
-		}
-	});
 	_config_changed = Config::instance()->Changed.connect(boost::bind(&ViewerDeckLinkOutput::config_changed, this));
 	setup();
 }
@@ -84,12 +80,16 @@ ViewerDeckLinkOutput::setup()
 void
 ViewerDeckLinkOutput::update()
 {
+	if (!_output) {
+		return;
+	}
+
 	auto film = _viewer.film();
-	if (_output && film) {
-		if (auto image = _viewer.last_image()) {
-			_output->show(image, film);
-		} else {
-			_output->show_black();
-		}
+	auto image = _viewer.last_image();
+	/* The GL thread may give us a last frame of a film which has just been closed or emptied */
+	if (film && film->length() != dcpomatic::DCPTime() && image) {
+		_output->show(image, film);
+	} else {
+		_output->show_black();
 	}
 }

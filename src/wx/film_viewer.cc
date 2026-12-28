@@ -173,7 +173,7 @@ FilmViewer::set_film(shared_ptr<Film> film)
 
 	destroy_butler();
 	/* The new film may have nothing to show */
-	clear_last_image();
+	image_changed({});
 
 	if (!_film) {
 		_player = boost::none;
@@ -578,7 +578,8 @@ FilmViewer::film_length_change()
 
 	if (_film->length() == dcpomatic::DCPTime()) {
 		_video_view->clear();
-		clear_last_image();
+		_video_view->update();
+		image_changed({});
 	}
 }
 
@@ -946,17 +947,6 @@ FilmViewer::image_changed(shared_ptr<PlayerVideo> pv)
 		_last_image = pv;
 	}
 	emit(boost::bind(boost::ref(ImageChanged)));
-}
-
-
-void
-FilmViewer::clear_last_image()
-{
-	{
-		boost::mutex::scoped_lock lm(_last_image_mutex);
-		_last_image.reset();
-	}
-	Cleared();
 }
 
 

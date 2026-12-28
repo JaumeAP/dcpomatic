@@ -173,7 +173,6 @@ public:
 	}
 	void finished();
 	void image_changed(std::shared_ptr<PlayerVideo> video);
-	void clear_last_image();
 	boost::optional<dcpomatic::Rect<float>> crop_guess() const {
 		return _crop_guess;
 	}
@@ -187,8 +186,6 @@ public:
 	/** The image we are viewing changed: call last_image() to get the image */
 	boost::signals2::signal<void ()> ImageChanged;
 	std::shared_ptr<const PlayerVideo> last_image() const;
-	/** There is nothing to show: the film changed or became empty */
-	boost::signals2::signal<void ()> Cleared;
 
 	boost::signals2::signal<void ()> Started;
 	boost::signals2::signal<void ()> Stopped;

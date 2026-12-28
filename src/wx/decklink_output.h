@@ -44,8 +44,8 @@ class PlayerVideo;
  *  Audio reaches the device through the CoreAudio device "Blackmagic Audio" that the driver adds, chosen in the
  *  sound preferences.
  *
- *  shortcut: frames are shown as the player shows them (DisplayVideoFrameSync), so the output lags the
- *  player's audio by the time it takes to decode a full-resolution frame (the player's audio delay preference
+ *  shortcut: frames are shown as the viewer shows them (DisplayVideoFrameSync), so the output lags the
+ *  viewer's audio by the time it takes to decode a full-resolution frame (the audio delay preference
  *  compensates it); schedule frames on the device's clock if the lag varies too much.
  */
 class DeckLinkOutput

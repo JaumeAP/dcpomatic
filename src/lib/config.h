@@ -702,7 +702,7 @@ public:
 		return _enable_player_http_server;
 	}
 
-	/** @return the display name of the Blackmagic DeckLink device that the player should also show its video on,
+	/** @return the display name of the Blackmagic DeckLink device that a viewer should also show its video on,
 	 *  or none.
 	 */
 	boost::optional<std::string> decklink_output() const {

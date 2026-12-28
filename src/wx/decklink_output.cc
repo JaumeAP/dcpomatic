@@ -147,7 +147,7 @@ DeckLinkOutput::~DeckLinkOutput()
 void
 DeckLinkOutput::show(shared_ptr<const PlayerVideo> video, shared_ptr<const Film> film)
 {
-	/* The player's frames are sized for its window: make this one again at the DCP's size.  This is done here,
+	/* The viewer's frames are sized for its window: make this one again at the DCP's size.  This is done here,
 	 * in the thread which changes films and content, so that our thread only sees a copy of its own.
 	 */
 	auto const size = film->frame_size();
@@ -234,7 +234,9 @@ DeckLinkOutput::set_mode(dcp::Size size, int frame_rate)
 		return false;
 	}
 
-	/* RGB keeps all of the colour (on one link the driver's 4:4:4 setting says what SDI carries); SDI-only devices such as the Mini Monitor 4K may take only Y'CbCr */
+	/* RGB keeps all of the colour (on one link the driver's 4:4:4 setting says what SDI carries); SDI-only devices
+	 * such as the Mini Monitor 4K may take only Y'CbCr.
+	 */
 	auto supports = [this, &mode](BMDPixelFormat format, BMDSupportedVideoModeFlags flags) {
 		BMDDisplayMode actual;
 		bool supported = false;

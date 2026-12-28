@@ -1,4 +1,4 @@
-# Blackmagic DeckLink output in the player (macOS)
+# Blackmagic DeckLink output (macOS)
 
 The player, and DCP-o-matic's preview, can also show their video on the SDI or HDMI output of a Blackmagic DeckLink or
 UltraStudio device. This note records the chosen
@@ -223,7 +223,7 @@ colour, then the highest frame rate.
 
 1. `src/wx/viewer_decklink_output.{h,cc}` (`ViewerDeckLinkOutput`) connects the output to a viewer; `PlayerFrame` and
    `DOMFrame` create it. `src/wx/decklink_preferences_page.{h,cc}` is its preferences page.
-1. `src/wx/decklink_output.{h,cc}` (`DeckLinkOutput`) takes each frame the player shows, makes it
+1. `src/wx/decklink_output.{h,cc}` (`DeckLinkOutput`) takes each frame the viewer shows, makes it
    again at the DCP's size on its own thread and shows it with `DisplayVideoFrameSync`.
 1. The mode is the smallest one the card offers that holds the DCP's frame at exactly its frame
    rate (`choose_decklink_mode` in `src/lib/decklink_frame.cc`): 2K DCI for 2K DCPs, 4K DCI for 4K

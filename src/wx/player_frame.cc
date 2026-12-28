@@ -1279,7 +1279,8 @@ PlayerFrame::config_changed(Config::Property prop)
 
 	update_from_config(prop);
 
-	setup_http_server();}
+	setup_http_server();
+}
 
 
 void

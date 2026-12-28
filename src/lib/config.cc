@@ -765,6 +765,7 @@ try
 	_add_multiple_open_text_languages_to_isdcf_name = f.optional_bool_child("AddMultipleOpenTextLanguagesToISDCFName").get_value_or(false);
 	_enable_player_http_server = f.optional_bool_child("EnablePlayerHTTPServer").get_value_or(false);
 	_player_http_server_port = f.optional_number_child<int>("PlayerHTTPServerPort").get_value_or(8080);
+	/* The PlayerDeckLink* XML names are kept for existing config files */
 	_decklink_output = f.optional_string_child("PlayerDeckLinkOutput");
 	_decklink_dual_link = f.optional_bool_child("PlayerDeckLinkDualLink").get_value_or(false);
 	_relative_paths = f.optional_bool_child("RelativePaths").get_value_or(false);
@@ -1273,7 +1274,7 @@ Config::write_config() const
 	/* [XML] PlayerHTTPServerPort Port to use for player HTTP server (if enabled) */
 	cxml::add_text_child(root, "PlayerHTTPServerPort", fmt::to_string(_player_http_server_port));
 	if (_decklink_output) {
-		/* [XML] PlayerDeckLinkOutput Display name of the Blackmagic DeckLink device that the player also shows
+		/* [XML] PlayerDeckLinkOutput Display name of the Blackmagic DeckLink device that a viewer also shows
 		 * its video on; absent otherwise.
 		 */
 		cxml::add_text_child(root, "PlayerDeckLinkOutput", *_decklink_output);
