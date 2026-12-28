@@ -42,8 +42,8 @@ This note records how to set it up, how it works and what is still untested.
    by more than one frame. With the player's sound off the picture just follows the viewer.
 1. The device's clock and the sound card's run independently unless both are locked to one
    generator: word clock to the sound card and a tri-level or black burst reference to the device.
-   The Mini Monitor 4K has no reference input; the UltraStudio 4K Mini, 4K Extreme 3 and Express HD
-   have one.
+   Only a device whose tech specs list a sync or reference input (tri-sync or black burst) can be
+   locked: the DeckLink Studio 4K has one, the Mini Monitor 4K does not.
 1. The device does not take word clock or timecode, and the player does not follow timecode from
    another program.
 
