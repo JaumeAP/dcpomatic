@@ -183,7 +183,9 @@ public:
 
 	Frame average_latency() const;
 
-	/** The image we are viewing changed: call last_image() to get the image */
+	/** The image we are viewing changed: call last_image() to get the image, which is null if there is
+	 *  nothing to show.
+	 */
 	boost::signals2::signal<void ()> ImageChanged;
 	std::shared_ptr<const PlayerVideo> last_image() const;
 
