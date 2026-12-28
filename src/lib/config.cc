@@ -217,6 +217,8 @@ Config::set_defaults()
 	_add_multiple_open_text_languages_to_isdcf_name = false;
 	_enable_player_http_server = false;
 	_player_http_server_port = 8080;
+	_player_decklink_output = boost::none;
+	_player_decklink_dual_link = false;
 	_relative_paths = false;
 	_layout_for_short_screen = false;
 	_enable_gpu = false;
@@ -763,6 +765,8 @@ try
 	_add_multiple_open_text_languages_to_isdcf_name = f.optional_bool_child("AddMultipleOpenTextLanguagesToISDCFName").get_value_or(false);
 	_enable_player_http_server = f.optional_bool_child("EnablePlayerHTTPServer").get_value_or(false);
 	_player_http_server_port = f.optional_number_child<int>("PlayerHTTPServerPort").get_value_or(8080);
+	_player_decklink_output = f.optional_string_child("PlayerDeckLinkOutput");
+	_player_decklink_dual_link = f.optional_bool_child("PlayerDeckLinkDualLink").get_value_or(false);
 	_relative_paths = f.optional_bool_child("RelativePaths").get_value_or(false);
 	_layout_for_short_screen = f.optional_bool_child("LayoutForShortScreen").get_value_or(false);
 	_enable_gpu = f.optional_bool_child("EnableGPU").get_value_or(false);
@@ -1268,6 +1272,18 @@ Config::write_config() const
 	cxml::add_text_child(root, "EnablePlayerHTTPServer", _enable_player_http_server ? "1" : "0");
 	/* [XML] PlayerHTTPServerPort Port to use for player HTTP server (if enabled) */
 	cxml::add_text_child(root, "PlayerHTTPServerPort", fmt::to_string(_player_http_server_port));
+	if (_player_decklink_output) {
+		/* [XML] PlayerDeckLinkOutput Display name of the Blackmagic DeckLink device that the player also shows
+		 * its video on; absent otherwise.
+		 */
+		cxml::add_text_child(root, "PlayerDeckLinkOutput", *_player_decklink_output);
+	}
+	if (_player_decklink_dual_link) {
+		/* [XML] PlayerDeckLinkDualLink 1 if the Blackmagic DeckLink output should be dual-link SDI carrying 12-bit RGB;
+		 * absent otherwise.
+		 */
+		cxml::add_text_child(root, "PlayerDeckLinkDualLink", "1");
+	}
 	/* [XML] RelativePaths 1 to write relative paths to project metadata files, 0 to use absolute paths */
 	cxml::add_text_child(root, "RelativePaths", _relative_paths ? "1" : "0");
 	/* [XML] LayoutForShortScreen 1 to set up DCP-o-matic as if the screen were less than 800 pixels high */

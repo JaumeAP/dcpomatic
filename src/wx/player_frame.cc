@@ -27,6 +27,9 @@
 #include "player_config_dialog.h"
 #include "player_information.h"
 #include "player_frame.h"
+#ifdef DCPOMATIC_OSX
+#include "player_decklink_output.h"
+#endif
 #include "playlist_controls.h"
 #include "report_problem_dialog.h"
 #include "timer_display.h"
@@ -291,6 +294,9 @@ PlayerFrame::PlayerFrame(bool auto_play)
 	setup_http_server();
 
 	SetDropTarget(new DCPDropTarget(this));
+#ifdef DCPOMATIC_OSX
+	_decklink_output = std::make_unique<PlayerDeckLinkOutput>(this, _viewer);
+#endif
 }
 
 
@@ -1274,6 +1280,11 @@ PlayerFrame::config_changed(Config::Property prop)
 	update_from_config(prop);
 
 	setup_http_server();
+#ifdef DCPOMATIC_OSX
+	if (_decklink_output) {
+		_decklink_output->config_changed();
+	}
+#endif
 }
 
 
