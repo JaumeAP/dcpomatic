@@ -43,6 +43,9 @@
 #include "nag_dialog.h"
 #include "name_format_editor.h"
 #include "password_entry.h"
+#ifdef DCPOMATIC_OSX
+#include "player_decklink_output.h"
+#endif
 #include "preferences_page.h"
 #include "region_subtag_widget.h"
 #include "send_test_email_dialog.h"
@@ -1781,6 +1784,9 @@ create_full_config_dialog()
 
 	e->AddPage(new FullGeneralPage(ps, border));
 	e->AddPage(new preferences::SoundPage(ps, border, preferences::SoundPage::Purpose::MAIN));
+#ifdef DCPOMATIC_OSX
+	e->AddPage(PlayerDeckLinkOutput::preferences_page(ps, border));
+#endif
 	e->AddPage(new DefaultsPage(ps, border));
 	e->AddPage(new EncodingServersPage(ps, border));
 	e->AddPage(new GPUPage(ps, border));

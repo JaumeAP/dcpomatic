@@ -46,6 +46,9 @@
 #include "wx/load_config_from_zip_dialog.h"
 #include "wx/nag_dialog.h"
 #include "wx/paste_dialog.h"
+#ifdef DCPOMATIC_OSX
+#include "wx/player_decklink_output.h"
+#endif
 #include "wx/recreate_chain_dialog.h"
 #include "wx/report_problem_dialog.h"
 #include "wx/save_template_dialog.h"
@@ -427,6 +430,9 @@ public:
 		FocusManager::instance()->SetFocus.connect(boost::bind(&DOMFrame::remove_accelerators, this));
 		FocusManager::instance()->KillFocus.connect(boost::bind(&DOMFrame::add_accelerators, this));
 		add_accelerators();
+#ifdef DCPOMATIC_OSX
+		_decklink_output = std::make_unique<PlayerDeckLinkOutput>(this, _film_viewer);
+#endif
 	}
 
 	~DOMFrame()
@@ -1719,6 +1725,12 @@ private:
 
 		dcpomatic_log->set_types(Config::instance()->log_types());
 
+#ifdef DCPOMATIC_OSX
+		if (_decklink_output) {
+			_decklink_output->config_changed();
+		}
+#endif
+
 #ifdef DCPOMATIC_GROK
 		if (what == Config::GROK) {
 			setup_grok_library_path();
@@ -1804,6 +1816,9 @@ private:
 	LimitedFrameSplitter* _splitter;
 	wxPanel* _right_panel;
 	FilmViewer _film_viewer;
+#ifdef DCPOMATIC_OSX
+	std::unique_ptr<PlayerDeckLinkOutput> _decklink_output;
+#endif
 	StandardControls* _controls;
 	wx_ptr<VideoWaveformDialog> _video_waveform_dialog;
 	SystemInformationDialog* _system_information_dialog = nullptr;

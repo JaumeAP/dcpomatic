@@ -1,6 +1,6 @@
 # Blackmagic DeckLink output in the player (macOS)
 
-The player can also show its video on the SDI or HDMI output of a Blackmagic DeckLink or
+The player, and DCP-o-matic's preview, can also show their video on the SDI or HDMI output of a Blackmagic DeckLink or
 UltraStudio device. This note records the chosen
 card, how the output works and what is still untested. It covers only these connections: one
 SDI cable, two SDI cables (dual link), and one or two HDMI or DVI cables (DVI is HDMI's
@@ -206,7 +206,8 @@ colour, then the highest frame rate.
 
 ## Setting up the player
 
-1. The output is built into the player, on macOS only.
+1. The output is built into the player and into DCP-o-matic itself (its preview), on macOS only.
+   Both use the same setting, and only one of them can use the card at a time.
 1. Preferences > Blackmagic > "Also show video on Blackmagic device": choose the card. The setting
    is saved in `config.xml` as `PlayerDeckLinkOutput`.
 1. Only for a card with two SDI outputs that can be linked (not the Mini Monitor 4K, which has
@@ -221,7 +222,7 @@ colour, then the highest frame rate.
 ## How the output works
 
 1. `src/wx/player_decklink_output.{h,cc}` (`PlayerDeckLinkOutput`) connects the output to the player's viewer and
-   holds its preferences page; `PlayerFrame` creates it.
+   holds its preferences page; `PlayerFrame` and `DOMFrame` create it.
 1. `src/wx/decklink_output.{h,cc}` (`DeckLinkOutput`) takes each frame the player shows, makes it
    again at the DCP's size on its own thread and shows it with `DisplayVideoFrameSync`.
 1. The mode is the smallest one the card offers that holds the DCP's frame at exactly its frame
