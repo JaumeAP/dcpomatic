@@ -144,25 +144,8 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant, op
 	int reel_index = 0;
 	dcpomatic::ContentTime reel_time;
 
-	/* A DCP with nothing but text can be examined, though not played or used to make another DCP.
-	 * One with no sound at all is fine.
-	 */
-	auto const reels = selected_cpl->reels();
-	auto const only_text = std::all_of(reels.begin(), reels.end(), [](shared_ptr<const dcp::Reel> reel) {
-		auto const text = reel->main_subtitle() || reel->main_caption() || !reel->closed_subtitles().empty() || !reel->closed_captions().empty();
-		return text && !reel->main_picture() && !reel->main_sound() && !reel->atmos();
-	});
-
 	for (auto reel: selected_cpl->reels()) {
 		LOG_GENERAL("Reel {}", reel->id());
-
-		if (!reel->main_picture() && !only_text) {
-			throw DCPError(_("This DCP has a reel with no picture, so it cannot be used."));
-		}
-
-		if (static_cast<bool>(reel->main_sound()) != static_cast<bool>(reels[0]->main_sound())) {
-			throw DCPError(_("This DCP has sound in only some of its reels, so it cannot be used."));
-		}
 
 		if (reel->main_picture()) {
 			/* This will mean a VF can be displayed in the timeline even if its picture asset
@@ -336,14 +319,23 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant, op
 			asset_determining_length = reel->closed_subtitles().front();
 		} else if (!reel->closed_captions().empty()) {
 			asset_determining_length = reel->closed_captions().front();
-		} else if (!reel->atmos()) {
+		} else if (reel->atmos()) {
 			asset_determining_length = reel->atmos();
+		} else if (reel->main_markers()) {
+			asset_determining_length = reel->main_markers();
+		} else {
+			throw DCPError(_("This DCP has an empty reel"));
 		}
 
-		_reel_lengths.push_back(asset_determining_length->actual_duration());
+		if (!reel->main_picture()) {
+			/* The DCP is as long as all its reels, also those with no picture */
+			_video_length += reel->duration();
+		}
+
+		_reel_lengths.push_back(reel->duration());
 		_reels_with_atmos.push_back(static_cast<bool>(reel->atmos()));
 
-		reel_time += dcpomatic::ContentTime::from_frames(asset_determining_length->actual_duration(), asset_determining_length->edit_rate().numerator);
+		reel_time += dcpomatic::ContentTime::from_frames(reel->duration(), asset_determining_length->edit_rate().numerator);
 		++reel_index;
 	}
 
