@@ -60,6 +60,7 @@ private:
 	void rebuffer();
 	void update();
 	void stopped();
+	void quick_refreshed();
 
 	wxWindow* _parent;
 	FilmViewer& _viewer;
@@ -72,6 +73,7 @@ private:
 	boost::signals2::scoped_connection _eyes_changed;
 	boost::signals2::scoped_connection _stopped;
 	boost::signals2::scoped_connection _config_changed;
+	boost::signals2::scoped_connection _quick_refreshed;
 };
 
 

@@ -152,6 +152,7 @@ VideoView::reset_metadata(shared_ptr<const Film> film, dcp::Size player_video_co
 	}
 
 	update();
+	_viewer->QuickRefreshed();
 	return true;
 }
 

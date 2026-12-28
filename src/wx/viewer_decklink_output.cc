@@ -52,6 +52,7 @@ ViewerDeckLinkOutput::ViewerDeckLinkOutput(wxWindow* parent, FilmViewer& viewer)
 			output->set_eyes(eyes);
 		}
 	});
+	_quick_refreshed = _viewer.QuickRefreshed.connect(boost::bind(&ViewerDeckLinkOutput::quick_refreshed, this));
 	_config_changed = Config::instance()->Changed.connect(boost::bind(&ViewerDeckLinkOutput::config_changed, this));
 	setup();
 }
@@ -171,6 +172,18 @@ ViewerDeckLinkOutput::update()
 		output->playing(_viewer.time(), static_cast<bool>(_viewer.audio_time()));
 	} else {
 		output->show(image, _viewer.position());
+	}
+}
+
+
+/** The viewer does not buffer the frame on screen again after a quick refresh, and a paused anaglyph
+ *  is made from the buffered frames.
+ */
+void
+ViewerDeckLinkOutput::quick_refreshed()
+{
+	if (_settings.anaglyph && _device_output->output && !_viewer.playing() && _viewer.film() && _viewer.film()->three_d()) {
+		rebuffer();
 	}
 }
 
