@@ -350,7 +350,12 @@ PlayerVideo::copy_for_size(shared_ptr<const Film> film, dcp::Size size) const
 	}
 
 	if (!copy->reset_metadata(film, size)) {
-		return {};
+		if (!_text) {
+			return {};
+		}
+		/* For example a subtitle over black: keep the text, with our black picture at the new size */
+		copy->_inter_size = size;
+		copy->_out_size = size;
 	}
 
 	if (_text) {

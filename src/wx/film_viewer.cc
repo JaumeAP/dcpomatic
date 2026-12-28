@@ -172,12 +172,13 @@ FilmViewer::set_film(shared_ptr<Film> film)
 	_closed_captions_dialog->clear();
 
 	destroy_butler();
+	/* The new film may have nothing to show */
+	Cleared();
 
 	if (!_film) {
 		_player = boost::none;
 		resume();
 		_video_view->update();
-		Cleared();
 		return;
 	}
 
@@ -574,6 +575,10 @@ void
 FilmViewer::film_length_change()
 {
 	_video_view->set_length(_film->length());
+
+	if (_film->length() == dcpomatic::DCPTime()) {
+		Cleared();
+	}
 }
 
 

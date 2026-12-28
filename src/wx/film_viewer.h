@@ -186,7 +186,7 @@ public:
 	/** The image we are viewing changed: call last_image() to get the image */
 	boost::signals2::signal<void ()> ImageChanged;
 	std::shared_ptr<const PlayerVideo> last_image() const;
-	/** There is no film any more */
+	/** There is nothing to show: the film changed or became empty */
 	boost::signals2::signal<void ()> Cleared;
 
 	boost::signals2::signal<void ()> Started;
