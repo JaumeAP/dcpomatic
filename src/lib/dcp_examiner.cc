@@ -143,6 +143,7 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant, op
 
 	int reel_index = 0;
 	dcpomatic::ContentTime reel_time;
+	dcpomatic::ContentTime time_without_sound;
 
 	for (auto reel: selected_cpl->reels()) {
 		LOG_GENERAL("Reel {}", reel->id());
@@ -152,7 +153,6 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant, op
 			 * is yet be resolved.
 			 */
 			_has_video = true;
-			_video_length += reel->main_picture()->actual_duration();
 
 			if (!reel->main_picture()->asset_ref().resolved()) {
 				LOG_GENERAL("Main picture {} of reel {} is missing", reel->main_picture()->id(), reel->id());
@@ -305,38 +305,29 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant, op
 			}
 		}
 
-		shared_ptr<dcp::ReelAsset> asset_determining_length;
-
-		if (reel->main_picture()) {
-			asset_determining_length = reel->main_picture();
-		} else if (reel->main_sound()) {
-			asset_determining_length = reel->main_sound();
-		} else if (reel->main_subtitle()) {
-			asset_determining_length = reel->main_subtitle();
-		} else if (reel->main_caption()) {
-			asset_determining_length = reel->main_caption();
-		} else if (!reel->closed_subtitles().empty()) {
-			asset_determining_length = reel->closed_subtitles().front();
-		} else if (!reel->closed_captions().empty()) {
-			asset_determining_length = reel->closed_captions().front();
-		} else if (reel->atmos()) {
-			asset_determining_length = reel->atmos();
-		} else if (reel->main_markers()) {
-			asset_determining_length = reel->main_markers();
-		} else {
+		auto const length_asset = asset_determining_length(reel);
+		if (!length_asset) {
 			throw DCPError(_("This DCP has an empty reel"));
 		}
 
-		if (!reel->main_picture()) {
-			/* The DCP is as long as all its reels, also those with no picture */
-			_video_length += reel->duration();
+		auto const length = length_asset->actual_duration();
+		auto const length_time = dcpomatic::ContentTime::from_frames(length, length_asset->edit_rate().numerator);
+
+		/* The DCP is as long as all its reels, also those with no picture or no sound */
+		_video_length += length;
+		if (!reel->main_sound()) {
+			time_without_sound += length_time;
 		}
 
-		_reel_lengths.push_back(reel->duration());
+		_reel_lengths.push_back(length);
 		_reels_with_atmos.push_back(static_cast<bool>(reel->atmos()));
 
-		reel_time += dcpomatic::ContentTime::from_frames(reel->duration(), asset_determining_length->edit_rate().numerator);
+		reel_time += length_time;
 		++reel_index;
+	}
+
+	if (_audio_frame_rate) {
+		_audio_length += time_without_sound.frames_round(*_audio_frame_rate);
 	}
 
 	for (auto reel: selected_cpl->reels()) {
@@ -379,9 +370,11 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant, op
 	_standard = selected_cpl->standard();
 	_main_sound_configuration = selected_cpl->main_sound_configuration();
 	_main_picture_active_area = selected_cpl->main_picture_active_area();
-	if (!selected_cpl->reels().empty()) {
-		auto first_reel = selected_cpl->reels()[0];
-		_three_d = first_reel->main_picture() && first_reel->main_picture()->asset_ref().resolved() && dynamic_pointer_cast<dcp::StereoJ2KPictureAsset>(first_reel->main_picture()->asset());
+	for (auto reel: selected_cpl->reels()) {
+		if (reel->main_picture()) {
+			_three_d = reel->main_picture()->asset_ref().resolved() && dynamic_pointer_cast<dcp::StereoJ2KPictureAsset>(reel->main_picture()->asset());
+			break;
+		}
 	}
 	_ratings = selected_cpl->ratings();
 	for (auto version: selected_cpl->content_versions()) {

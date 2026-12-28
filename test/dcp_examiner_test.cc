@@ -237,8 +237,8 @@ BOOST_AUTO_TEST_CASE(incomplete_reels_test)
 		return {};
 	};
 
-	string const no_picture = "Some of your content is a DCP that has a reel with no picture.  Put other content over that reel, or trim it, before making a DCP.";
-	string const no_sound = "Some of your content is a DCP that has a reel with no sound.  Put other content with sound at that reel, or trim it, before making a DCP.";
+	string const no_picture = "Some of your content is a DCP that has a reel with no picture.  Before making a DCP, trim that reel and put other content in its place.";
+	string const no_sound = "Some of your content is a DCP that has a reel with no sound.  Before making a DCP, put other content with sound at that reel, or trim it.";
 
 	auto check = [&](string name, vector<shared_ptr<dcp::Reel>> reels, int frames, string error) {
 		BOOST_TEST_CONTEXT(name) {
@@ -265,6 +265,54 @@ BOOST_AUTO_TEST_CASE(incomplete_reels_test)
 	BOOST_CHECK_EQUAL(make(trimmed_film), no_picture);
 	trimmed->set_trim_end(dcpomatic::ContentTime::from_frames(24, 24));
 	BOOST_CHECK_EQUAL(make(trimmed_film), "");
+
+	/* Trim a bad first reel and put something else in its place.  That reel has markers, which are shorter than its sound */
+	auto sound_and_markers = make_shared<dcp::Reel>();
+	sound_and_markers->add(complete->main_sound());
+	sound_and_markers->add(markers);
+	check("sound_and_markers_first", {sound_and_markers, complete}, 48, no_picture);
+	auto bad_first = import({sound_and_markers, complete});
+	auto first_picture = content_factory("test/data/flat_red.png")[0];
+	auto first_film = new_test_film("incomplete_reels_test_fill_first", { bad_first, first_picture });
+	first_film->set_sequence(false);
+	bad_first->set_trim_start(dcpomatic::ContentTime::from_frames(24, 24));
+	bad_first->set_position(first_film, dcpomatic::DCPTime::from_frames(24, 24));
+	first_picture->video->set_length(24);
+	first_picture->set_position(first_film, dcpomatic::DCPTime());
+	BOOST_CHECK_EQUAL(make(first_film), "");
+
+	/* The sound of a DCP lasts as long as its reels, or a fade out would come too early */
+	DCPExaminer gap(import({complete, picture_only, complete}), false);
+	BOOST_CHECK_EQUAL(gap.audio_length(), 3 * 48000);
+	BOOST_CHECK_EQUAL(gap.video_length(), 3 * 24);
+
+	/* A DCP at twice the rate of the film, with reels that have an odd number of frames */
+	auto fast = content_factory("test/data/flat_red.png")[0];
+	auto fast_film = new_test_film("incomplete_reels_test_fast_source", { fast });
+	fast_film->set_video_frame_rate(48);
+	fast->video->set_length(49);
+	make_dcp(fast_film, TranscodeJob::ChangedBehaviour::IGNORE);
+	BOOST_REQUIRE(!wait_for_jobs());
+	dcp::DCP fast_dcp(fast_film->dir(fast_film->dcp_name()));
+	fast_dcp.read();
+	auto const fast_reel = fast_dcp.cpls()[0]->reels()[0];
+	BOOST_REQUIRE_EQUAL(fast_reel->duration(), 49);
+	auto fast_sound_only = make_shared<dcp::Reel>();
+	fast_sound_only->add(fast_reel->main_sound());
+	auto fast_cpl = make_shared<dcp::CPL>("Reels", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
+	for (auto reel: { fast_reel, fast_reel, fast_reel, fast_reel, fast_sound_only }) {
+		fast_cpl->add(reel);
+	}
+	auto const fast_cpl_id = fast_cpl->id();
+	fast_dcp.add(fast_cpl);
+	fast_dcp.write_xml();
+	auto fast_content = make_shared<DCPContent>(fast_dcp.directory());
+	fast_content->set_cpl(fast_cpl_id);
+	auto slow_film = new_test_film("incomplete_reels_test_slow", { fast_content });
+	slow_film->set_video_frame_rate(24);
+	BOOST_CHECK_EQUAL(make(slow_film), no_picture);
+	fast_content->set_trim_end(dcpomatic::ContentTime::from_frames(49, 48));
+	BOOST_CHECK_EQUAL(make(slow_film), "");
 
 	/* Fill in the picture */
 	auto bad_picture = import({complete, sound_only});

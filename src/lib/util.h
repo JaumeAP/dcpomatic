@@ -51,6 +51,8 @@ namespace dcp {
 	class PictureAsset;
 	class SoundAsset;
 	class TextAsset;
+	class Reel;
+	class ReelAsset;
 }
 
 extern std::string program_name;
@@ -92,6 +94,8 @@ extern boost::filesystem::path default_font_file();
 extern void start_of_thread(std::string name);
 extern std::string error_details(boost::system::error_code ec);
 extern bool contains_assetmap(boost::filesystem::path dir);
+extern std::shared_ptr<dcp::ReelAsset> asset_determining_length(std::shared_ptr<const dcp::Reel> reel);
+extern int64_t reel_length(std::shared_ptr<const dcp::Reel> reel);
 extern std::string word_wrap(std::string input, int columns);
 extern void capture_ffmpeg_logs();
 #ifdef DCPOMATIC_GROK
