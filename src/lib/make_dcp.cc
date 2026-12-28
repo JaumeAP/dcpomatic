@@ -52,14 +52,15 @@ using namespace dcpomatic;
 
 /** Check that the picture and sound of a film do not have a hole left by a DCP that has some reel with no picture or no sound.
  *  Such a DCP can be used if other content fills the hole, or if the reel is trimmed out.  The same goes for Atmos that is
- *  shorter than its reel, as all the Atmos after it would be early in the new DCP.  Any DCP in the film must have video.
+ *  shorter than its reel, as all the Atmos after it would be early in the new DCP; reels with no Atmos at all only give
+ *  a hint.  Any DCP in the film must have video.
  */
 static
 void
 check_incomplete_dcps(shared_ptr<const Film> film)
 {
 	auto check = [film](DCPTimePeriod hole, list<DCPTimePeriod> filled, string error) {
-		filled.sort([](DCPTimePeriod const& a, DCPTimePeriod const& b) { return a.from < b.from; });
+		filled.sort();
 		for (auto left: subtract(hole, coalesce(filled))) {
 			if (left.duration() >= DCPTime::from_frames(1, film->video_frame_rate())) {
 				throw runtime_error(error);
@@ -81,21 +82,19 @@ check_incomplete_dcps(shared_ptr<const Film> film)
 		if (auto dcp = dynamic_pointer_cast<const DCPContent>(*i)) {
 			FrameRateChange const frc(film, *i);
 			auto const start = dcp->position() - DCPTime(dcp->trim_start(), frc);
+			/* Round from the start, as DCPContent::full_length() does, so that errors do not add up over the reels */
 			auto time = [film, start, frc](int64_t frames) {
 				return start + DCPTime::from_frames(llrint(frames * frc.factor()), film->video_frame_rate());
 			};
 			int64_t frames = 0;
 			auto from = start;
-			/* Round from the start, as DCPContent::full_length() does, so that errors do not add up over the reels */
 			for (auto reel: DCPDecoder(film, dcp, false, false, {}).reels()) {
-				if (reel->atmos() && !dcp->reference_atmos()) {
-					auto const atmos_to = time(frames + reel->atmos()->actual_duration());
-					if (auto const hole = DCPTimePeriod(atmos_to, time(frames + reel_length(reel))).overlap(period)) {
-						check(*hole, atmos, _("Some of your content is a DCP that has a reel with Atmos that is shorter than the reel.  Before making a DCP, trim the part of that reel that has no Atmos."));
+				auto const to = time(frames + reel_length(reel));
+				if (dcp->atmos && reel->atmos() && !dcp->reference_atmos()) {
+					if (auto const hole = DCPTimePeriod(time(frames + reel->atmos()->actual_duration()), to).overlap(period)) {
+						check(*hole, atmos, _("Some of your content is a DCP that has a reel with Atmos that is shorter than the reel.  Before making a DCP, put other Atmos content there, or trim that part of the reel."));
 					}
 				}
-				frames += reel_length(reel);
-				auto const to = time(frames);
 				if (auto const used = DCPTimePeriod(from, to).overlap(period)) {
 					if (dcp->video->use() && !reel->main_picture()) {
 						/* Content put over the first reel may be sorted before the DCP, and so not be seen; hence the advice to trim */
@@ -105,6 +104,7 @@ check_incomplete_dcps(shared_ptr<const Film> film)
 						(reel->main_sound() ? sound : no_sound).push_back(*used);
 					}
 				}
+				frames += reel_length(reel);
 				from = to;
 			}
 		} else if (has_sound) {

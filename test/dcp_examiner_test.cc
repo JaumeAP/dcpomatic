@@ -266,7 +266,14 @@ BOOST_AUTO_TEST_CASE(incomplete_reels_test)
 	with_short_atmos->add(complete->main_picture());
 	with_short_atmos->add(complete->main_sound());
 	with_short_atmos->add(short_atmos);
-	check("short_atmos", {with_short_atmos}, 24, "Some of your content is a DCP that has a reel with Atmos that is shorter than the reel.  Before making a DCP, trim the part of that reel that has no Atmos.");
+	string const short_atmos_error = "Some of your content is a DCP that has a reel with Atmos that is shorter than the reel.  Before making a DCP, put other Atmos content there, or trim that part of the reel.";
+	check("short_atmos", {with_short_atmos, with_short_atmos}, 48, short_atmos_error);
+	auto trimmed_atmos = import({with_short_atmos});
+	auto trimmed_atmos_film = new_test_film("incomplete_reels_test_trimmed_atmos", { trimmed_atmos });
+	trimmed_atmos->set_trim_end(dcpomatic::ContentTime::from_frames(11, 24));
+	BOOST_CHECK_EQUAL(make(trimmed_atmos_film), short_atmos_error);
+	trimmed_atmos->set_trim_end(dcpomatic::ContentTime::from_frames(12, 24));
+	BOOST_CHECK_EQUAL(make(trimmed_atmos_film), "");
 
 	/* Trim the bad reel out */
 	auto trimmed = import({complete, sound_only});
