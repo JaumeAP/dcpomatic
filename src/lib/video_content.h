@@ -202,6 +202,12 @@ public:
 		return _use;
 	}
 
+	/** @return true if this video is shown instead of any other that it overlaps and that is before it in the content list */
+	bool hides_earlier_video() const {
+		boost::mutex::scoped_lock lm(_mutex);
+		return _use && _frame_type != VideoFrameType::THREE_D_LEFT && _frame_type != VideoFrameType::THREE_D_RIGHT;
+	}
+
 	boost::optional<dcp::LanguageTag> burnt_subtitle_language() const {
 		boost::mutex::scoped_lock lm(_mutex);
 		return _burnt_subtitle_language;

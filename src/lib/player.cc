@@ -364,7 +364,7 @@ Player::setup_pieces()
 	}
 
 	auto ignore_overlap = [](shared_ptr<VideoContent> v) {
-		return v && v->use() && v->frame_type() != VideoFrameType::THREE_D_LEFT && v->frame_type() != VideoFrameType::THREE_D_RIGHT;
+		return v && v->hides_earlier_video();
 	};
 
 	for (auto piece = _pieces.begin(); piece != _pieces.end(); ++piece) {

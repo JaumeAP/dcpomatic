@@ -19,25 +19,110 @@
 */
 
 
+#include "audio_content.h"
 #include "config.h"
 #include "dcp_content.h"
+#include "dcp_decoder.h"
 #include "dcp_film_encoder.h"
 #include "dcp_transcode_job.h"
 #include "dcpomatic_log.h"
+#include "dcpomatic_time_coalesce.h"
 #include "environment_info.h"
 #include "film.h"
+#include "frame_rate_change.h"
 #include "job_manager.h"
 #include "make_dcp.h"
+#include "util.h"
+#include "video_content.h"
+#include <dcp/reel.h>
+#include <dcp/reel_atmos_asset.h>
 #include <stdexcept>
 
 #include "i18n.h"
 
 
 using std::dynamic_pointer_cast;
+using std::list;
 using std::make_shared;
 using std::runtime_error;
 using std::shared_ptr;
 using std::string;
+using namespace dcpomatic;
+
+
+/** Check that the picture and sound of a film do not have a hole left by a DCP that has some reel with no picture or no sound.
+ *  Such a DCP can be used if other content fills the hole, or if the reel is trimmed out.  The same goes for Atmos that is
+ *  shorter than its reel, as all the Atmos after it would be early in the new DCP; reels with no Atmos at all only give
+ *  a hint.  Any DCP in the film must have video.
+ */
+static
+void
+check_incomplete_dcps(shared_ptr<const Film> film)
+{
+	auto check = [film](DCPTimePeriod hole, list<DCPTimePeriod> filled, string error) {
+		filled.sort();
+		for (auto left: subtract(hole, coalesce(filled))) {
+			if (left.duration() >= DCPTime::from_frames(1, film->video_frame_rate())) {
+				throw runtime_error(error);
+			}
+		}
+	};
+
+	list<DCPTimePeriod> picture;
+	list<DCPTimePeriod> atmos;
+	list<DCPTimePeriod> sound;
+	list<DCPTimePeriod> no_sound;
+
+	/* Go backwards, as where videos overlap Player uses the last one */
+	auto const content = film->content();
+	for (auto i = content.rbegin(); i != content.rend(); ++i) {
+		auto const period = (*i)->period(film);
+		auto const has_sound = (*i)->has_mapped_audio();
+
+		if (auto dcp = dynamic_pointer_cast<const DCPContent>(*i)) {
+			FrameRateChange const frc(film, *i);
+			auto const start = dcp->position() - DCPTime(dcp->trim_start(), frc);
+			/* Round from the start, as DCPContent::full_length() does, so that errors do not add up over the reels */
+			auto time = [film, start, frc](int64_t frames) {
+				return start + DCPTime::from_frames(llrint(frames * frc.factor()), film->video_frame_rate());
+			};
+			int64_t frames = 0;
+			auto from = start;
+			for (auto reel: DCPDecoder(film, dcp, false, false, {}).reels()) {
+				auto const to = time(frames + reel_length(reel));
+				if (dcp->atmos && reel->atmos() && !dcp->reference_atmos()) {
+					if (auto const hole = DCPTimePeriod(time(frames + reel->atmos()->actual_duration()), to).overlap(period)) {
+						check(*hole, atmos, _("Some of your content is a DCP that has a reel with Atmos that is shorter than the reel.  Before making a DCP, put other Atmos content there, or trim that part of the reel."));
+					}
+				}
+				if (auto const used = DCPTimePeriod(from, to).overlap(period)) {
+					if (dcp->video->use() && !reel->main_picture()) {
+						/* Content put over the first reel may be sorted before the DCP, and so not be seen; hence the advice to trim */
+						check(*used, picture, _("Some of your content is a DCP that has a reel with no picture.  Before making a DCP, trim that reel and put other content in its place."));
+					}
+					if (has_sound) {
+						(reel->main_sound() ? sound : no_sound).push_back(*used);
+					}
+				}
+				frames += reel_length(reel);
+				from = to;
+			}
+		} else if (has_sound) {
+			sound.push_back(period);
+		}
+
+		if ((*i)->video && (*i)->video->hides_earlier_video()) {
+			picture.push_back(period);
+		}
+		if ((*i)->atmos) {
+			atmos.push_back(period);
+		}
+	}
+
+	for (auto const& hole: no_sound) {
+		check(hole, sound, _("Some of your content is a DCP that has a reel with no sound.  Before making a DCP, put other content with sound at that reel, or trim it."));
+	}
+}
 
 
 /** Add suitable Job to the JobManager to create a DCP for a Film */
@@ -79,6 +164,8 @@ make_dcp(shared_ptr<Film> film, TranscodeJob::ChangedBehaviour behaviour)
 			throw runtime_error(_("Some of your content is a DCP with no picture"));
 		}
 	}
+
+	check_incomplete_dcps(film);
 
 	film->set_isdcf_date_today();
 

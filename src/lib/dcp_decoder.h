@@ -42,6 +42,7 @@ namespace dcp {
 }
 
 class DCPContent;
+class Image;
 class Log;
 struct dcp_subtitle_within_dcp_test;
 
@@ -76,8 +77,10 @@ public:
 private:
 	friend struct dcp_subtitle_within_dcp_test;
 
+	dcp::Size reel_size() const;
 	void next_reel();
 	void get_readers();
+	void emit_black(dcpomatic::ContentTime time, dcp::Size size);
 	void pass_texts(dcpomatic::ContentTime next, dcp::Size size);
 	void pass_texts(
 		dcpomatic::ContentTime next,
@@ -109,6 +112,9 @@ private:
 	boost::optional<AtmosMetadata> _atmos_metadata;
 
 	std::shared_ptr<dcp::MPEG2Decompressor> _mpeg2_decompressor;
+
+	/** Image to emit for reels that have no picture; made when it is first needed */
+	std::shared_ptr<Image> _black_image;
 
 	bool _decode_referenced = false;
 	boost::optional<int> _forced_reduction;
