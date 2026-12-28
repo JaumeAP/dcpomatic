@@ -74,8 +74,6 @@ private:
 	boost::signals2::scoped_connection _stopped;
 	boost::signals2::scoped_connection _config_changed;
 	boost::signals2::scoped_connection _quick_refreshed;
-	/** Lets anything left for idle time find out that we have gone */
-	std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
 };
 
 

@@ -24,7 +24,6 @@
 #include "wx_util.h"
 #include "lib/config.h"
 #include "lib/film.h"
-#include "lib/signal_manager.h"
 #include <boost/bind/bind.hpp>
 
 
@@ -183,15 +182,9 @@ ViewerDeckLinkOutput::update()
 void
 ViewerDeckLinkOutput::quick_refreshed()
 {
-	/* Later, once the player and the butler have finished with the change */
-	signal_manager->when_idle([this, alive = std::weak_ptr<bool>(_alive)]() {
-		if (
-			alive.lock() && _settings.anaglyph && _device_output->output && !_viewer.playing() &&
-			_viewer.film() && _viewer.film()->three_d()
-		   ) {
-			rebuffer();
-		}
-	});
+	if (_settings.anaglyph && _device_output->output && !_viewer.playing() && _viewer.film() && _viewer.film()->three_d()) {
+		rebuffer();
+	}
 }
 
 
