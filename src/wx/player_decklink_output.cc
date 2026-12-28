@@ -127,6 +127,11 @@ PlayerDeckLinkOutput::PlayerDeckLinkOutput(wxWindow* parent, FilmViewer& viewer)
 	, _viewer(viewer)
 {
 	_image_changed = _viewer.ImageChanged.connect(boost::bind(&PlayerDeckLinkOutput::update, this));
+	_cleared = _viewer.Cleared.connect([this]() {
+		if (_output) {
+			_output->show_black();
+		}
+	});
 	setup();
 }
 

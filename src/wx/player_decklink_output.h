@@ -66,6 +66,7 @@ private:
 	/** Whether _output was set up for dual link */
 	bool _dual_link = false;
 	boost::signals2::scoped_connection _image_changed;
+	boost::signals2::scoped_connection _cleared;
 };
 
 

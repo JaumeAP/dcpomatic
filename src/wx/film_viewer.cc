@@ -177,6 +177,7 @@ FilmViewer::set_film(shared_ptr<Film> film)
 		_player = boost::none;
 		resume();
 		_video_view->update();
+		Cleared();
 		return;
 	}
 
@@ -934,7 +935,10 @@ FilmViewer::gets() const
 void
 FilmViewer::image_changed(shared_ptr<PlayerVideo> pv)
 {
-	_last_image = pv;
+	{
+		boost::mutex::scoped_lock lm(_last_image_mutex);
+		_last_image = pv;
+	}
 	emit(boost::bind(boost::ref(ImageChanged)));
 }
 
@@ -942,6 +946,7 @@ FilmViewer::image_changed(shared_ptr<PlayerVideo> pv)
 shared_ptr<const PlayerVideo>
 FilmViewer::last_image() const
 {
+	boost::mutex::scoped_lock lm(_last_image_mutex);
 	return _last_image;
 }
 

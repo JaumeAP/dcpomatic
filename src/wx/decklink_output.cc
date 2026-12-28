@@ -24,6 +24,7 @@
 #include "lib/dcpomatic_log.h"
 #include "lib/decklink_frame.h"
 #include "lib/film.h"
+#include "lib/image.h"
 #include "lib/player_video.h"
 #include "lib/util.h"
 #include <boost/bind/bind.hpp>
@@ -102,15 +103,16 @@ DeckLinkOutput::DeckLinkOutput(string const& device, bool dual_link)
 	}
 
 	/* Set the link either way, so that a device left in dual link by an earlier run goes back to one cable */
-	IDeckLinkConfiguration* configuration = nullptr;
 	bool linked = false;
-	if (_output->QueryInterface(IID_IDeckLinkConfiguration, reinterpret_cast<void**>(&configuration)) == S_OK) {
-		linked = configuration->SetInt(
+	if (_output->QueryInterface(IID_IDeckLinkConfiguration, reinterpret_cast<void**>(&_configuration)) == S_OK) {
+		linked = _configuration->SetInt(
 			bmdDeckLinkConfigSDIOutputLinkConfiguration, dual_link ? bmdLinkConfigurationDualLink : bmdLinkConfigurationSingleLink
 			) == S_OK;
-		configuration->Release();
 	}
 	if (dual_link && !linked) {
+		if (_configuration) {
+			_configuration->Release();
+		}
 		_output->Release();
 		throw runtime_error(fmt::format("The Blackmagic device {} cannot output dual-link SDI", device));
 	}
@@ -131,6 +133,9 @@ DeckLinkOutput::~DeckLinkOutput()
 	if (_mode_size) {
 		_output->DisableVideoOutput();
 	}
+	if (_configuration) {
+		_configuration->Release();
+	}
 	_output->Release();
 }
 
@@ -138,9 +143,23 @@ DeckLinkOutput::~DeckLinkOutput()
 void
 DeckLinkOutput::show(shared_ptr<const PlayerVideo> video, shared_ptr<const Film> film)
 {
+	/* The player's frames are sized for its window: make this one again at the DCP's size.  This is done here,
+	 * in the thread which changes films and content, so that our thread only sees a copy of its own.
+	 */
+	auto const size = film->frame_size();
+	auto const frame = Frame{video->copy_for_size(film, size), size, film->video_frame_rate()};
+
 	boost::mutex::scoped_lock lm(_mutex);
-	_next_video = video;
-	_next_film = film;
+	_next = frame;
+	_condition.notify_all();
+}
+
+
+void
+DeckLinkOutput::show_black()
+{
+	boost::mutex::scoped_lock lm(_mutex);
+	_next = Frame();
 	_condition.notify_all();
 }
 
@@ -151,24 +170,21 @@ DeckLinkOutput::thread()
 	start_of_thread("DeckLinkOutput");
 
 	while (true) {
-		shared_ptr<const PlayerVideo> video;
-		shared_ptr<const Film> film;
+		Frame frame;
 		{
 			boost::mutex::scoped_lock lm(_mutex);
-			while (!_stop && !_next_video) {
+			while (!_stop && !_next) {
 				_condition.wait(lm);
 			}
 			if (_stop) {
 				return;
 			}
-			video = _next_video;
-			film = _next_film;
-			_next_video.reset();
-			_next_film.reset();
+			frame = *_next;
+			_next = boost::none;
 		}
 
 		try {
-			display(video, film);
+			display(frame);
 		} catch (std::exception& e) {
 			LOG_ERROR("Could not show a frame on the Blackmagic device: {}", e.what());
 		}
@@ -249,16 +265,23 @@ DeckLinkOutput::set_mode(dcp::Size size, int frame_rate)
 
 
 void
-DeckLinkOutput::display(shared_ptr<const PlayerVideo> video, shared_ptr<const Film> film)
+DeckLinkOutput::display(Frame const& next)
 {
-	/* The player's frames are sized for its window: make this one again at the DCP's size */
-	auto full = video->shallow_copy();
-	auto const size = film->frame_size();
-	if (!full->reset_metadata(film, size) || !set_mode(size, film->video_frame_rate())) {
+	if (next.frame_rate) {
+		set_mode(next.size, next.frame_rate);
+	}
+	if (!_mode_size) {
 		return;
 	}
 
-	auto image = full->image(force(AV_PIX_FMT_RGB48LE), VideoRange::FULL, false);
+	shared_ptr<const Image> image;
+	if (next.video) {
+		image = next.video->image(force(AV_PIX_FMT_RGB48LE), VideoRange::FULL, false);
+	} else {
+		auto black = std::make_shared<Image>(AV_PIX_FMT_RGB48LE, *_mode_size, Image::Alignment::COMPACT);
+		black->make_black();
+		image = black;
+	}
 
 	int row_bytes = 0;
 	switch (_pixel_format) {

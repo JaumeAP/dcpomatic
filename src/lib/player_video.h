@@ -82,6 +82,8 @@ public:
 	void add_metadata(xmlpp::Element* element) const;
 	void write_to_socket(std::shared_ptr<Socket> socket) const;
 
+	std::shared_ptr<PlayerVideo> copy_for_size(std::shared_ptr<const Film> film, dcp::Size size) const;
+
 	bool reset_metadata(std::shared_ptr<const Film> film, dcp::Size player_video_container_size);
 
 	bool has_j2k() const;

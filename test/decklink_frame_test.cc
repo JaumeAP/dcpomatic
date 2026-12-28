@@ -20,6 +20,13 @@
 
 
 #include "lib/decklink_frame.h"
+#include "lib/content_factory.h"
+#include "lib/film.h"
+#include "lib/image.h"
+#include "lib/player.h"
+#include "lib/player_video.h"
+#include "lib/text_content.h"
+#include "test.h"
 #include "lib/image.h"
 #include <boost/test/unit_test.hpp>
 
@@ -225,4 +232,37 @@ BOOST_AUTO_TEST_CASE(pack_r12l_test)
 		BOOST_TEST_INFO("byte " << i);
 		BOOST_CHECK_EQUAL(int(out[row_bytes * 2 + i]), 0);
 	}
+}
+
+
+/** A copy of a frame for another size has its text scaled with it */
+BOOST_AUTO_TEST_CASE(player_video_copy_for_size_test)
+{
+	auto picture = content_factory("test/data/flat_red.png")[0];
+	auto subtitles = content_factory("test/data/subrip2.srt")[0];
+	auto film = new_test_film("player_video_copy_for_size_test", { picture, subtitles });
+	subtitles->only_text()->set_use(true);
+	subtitles->only_text()->set_burn(true);
+
+	Player player(film, Image::Alignment::COMPACT, false);
+	player.set_always_burn_open_subtitles();
+	player.set_video_container_size(dcp::Size(999, 540));
+
+	std::shared_ptr<PlayerVideo> small;
+	player.Video.connect([&small](std::shared_ptr<PlayerVideo> video, dcpomatic::DCPTime) {
+		if (!small && video->text()) {
+			small = video;
+		}
+	});
+	while (!small && !player.pass()) {}
+	BOOST_REQUIRE(small);
+
+	auto full = small->copy_for_size(film, film->frame_size());
+	BOOST_REQUIRE(full);
+	BOOST_CHECK(full->out_size() == film->frame_size());
+	BOOST_REQUIRE(full->text());
+	auto const factor = static_cast<double>(film->frame_size().width) / 999;
+	BOOST_CHECK_EQUAL(full->text()->position.x, std::lrint(small->text()->position.x * factor));
+	BOOST_CHECK_EQUAL(full->text()->image->size().width, std::lrint(small->text()->image->size().width * factor));
+	BOOST_CHECK(full->image(force(AV_PIX_FMT_RGB48LE), VideoRange::FULL, false)->size() == film->frame_size());
 }

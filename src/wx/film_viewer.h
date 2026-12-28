@@ -186,6 +186,8 @@ public:
 	/** The image we are viewing changed: call last_image() to get the image */
 	boost::signals2::signal<void ()> ImageChanged;
 	std::shared_ptr<const PlayerVideo> last_image() const;
+	/** There is no film any more */
+	boost::signals2::signal<void ()> Cleared;
 
 	boost::signals2::signal<void ()> Started;
 	boost::signals2::signal<void ()> Stopped;
@@ -258,6 +260,7 @@ private:
 	/** Keep track of the image that we were talking about with the last
 	 *  emission of ImageChanged.
 	 */
+	mutable boost::mutex _last_image_mutex;
 	std::shared_ptr<const PlayerVideo> _last_image;
 
 	/** Last return value from RtAudio's getStreamTime: the current stream

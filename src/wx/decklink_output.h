@@ -33,6 +33,7 @@
 
 
 class Film;
+class IDeckLinkConfiguration;
 class IDeckLinkOutput;
 class PlayerVideo;
 
@@ -63,15 +64,30 @@ public:
 	/** @return the display names of the devices that can output video; empty if the driver is not installed */
 	static std::vector<std::string> devices();
 
-	/** Show a frame (from any thread); a frame that is still waiting to be shown is dropped */
+	/** Show a frame (from the GUI thread); a frame that is still waiting to be shown is dropped.
+	 *  A frame with no content is shown as black.
+	 */
 	void show(std::shared_ptr<const PlayerVideo> video, std::shared_ptr<const Film> film);
+	/** Show black (from any thread), if anything has been shown */
+	void show_black();
 
 private:
+	struct Frame
+	{
+		/** Our own copy of the frame at the DCP's size, or nullptr for black */
+		std::shared_ptr<const PlayerVideo> video;
+		dcp::Size size;
+		/** Frame rate of the film, or 0 to stay in the current mode */
+		int frame_rate = 0;
+	};
+
 	void thread();
-	void display(std::shared_ptr<const PlayerVideo> video, std::shared_ptr<const Film> film);
+	void display(Frame const& frame);
 	bool set_mode(dcp::Size size, int frame_rate);
 
 	IDeckLinkOutput* _output = nullptr;
+	/** Kept while we use the device, as what we set with it is undone when it is released */
+	IDeckLinkConfiguration* _configuration = nullptr;
 	bool _dual_link;
 
 	/** The size of the device's current mode, if its output is enabled */
@@ -85,8 +101,7 @@ private:
 
 	boost::mutex _mutex;
 	boost::condition _condition;
-	std::shared_ptr<const PlayerVideo> _next_video;
-	std::shared_ptr<const Film> _next_film;
+	boost::optional<Frame> _next;
 	bool _stop = false;
 	boost::thread _thread;
 };
