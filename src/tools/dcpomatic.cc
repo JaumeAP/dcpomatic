@@ -46,6 +46,9 @@
 #include "wx/load_config_from_zip_dialog.h"
 #include "wx/nag_dialog.h"
 #include "wx/paste_dialog.h"
+#ifdef DCPOMATIC_OSX
+#include "wx/viewer_decklink_output.h"
+#endif
 #include "wx/recreate_chain_dialog.h"
 #include "wx/report_problem_dialog.h"
 #include "wx/save_template_dialog.h"
@@ -427,6 +430,9 @@ public:
 		FocusManager::instance()->SetFocus.connect(boost::bind(&DOMFrame::remove_accelerators, this));
 		FocusManager::instance()->KillFocus.connect(boost::bind(&DOMFrame::add_accelerators, this));
 		add_accelerators();
+#ifdef DCPOMATIC_OSX
+		_decklink_output = std::make_unique<ViewerDeckLinkOutput>(this, _film_viewer);
+#endif
 	}
 
 	~DOMFrame()
@@ -794,7 +800,7 @@ private:
 	void edit_preferences()
 	{
 		if (!_config_dialog) {
-			_config_dialog = create_full_config_dialog();
+			_config_dialog = create_full_config_dialog(true);
 		}
 		_config_dialog->Show(this);
 	}
@@ -1804,6 +1810,9 @@ private:
 	LimitedFrameSplitter* _splitter;
 	wxPanel* _right_panel;
 	FilmViewer _film_viewer;
+#ifdef DCPOMATIC_OSX
+	std::unique_ptr<ViewerDeckLinkOutput> _decklink_output;
+#endif
 	StandardControls* _controls;
 	wx_ptr<VideoWaveformDialog> _video_waveform_dialog;
 	SystemInformationDialog* _system_information_dialog = nullptr;

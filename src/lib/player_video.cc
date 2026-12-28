@@ -148,6 +148,8 @@ PlayerVideo::make_image(function<AVPixelFormat (AVPixelFormat)> pixel_format, Vi
 	_image_fade = _fade;
 
 	auto prox = _in->image(Image::Alignment::PADDED, _inter_size);
+	/* Some proxies give back the alignment that they already have */
+	prox.image = Image::ensure_alignment(prox.image, Image::Alignment::PADDED);
 	_error = prox.error;
 
 	auto total_crop = _crop;
@@ -331,6 +333,48 @@ PlayerVideo::shallow_copy() const
 		_video_time,
 		_error
 		);
+}
+
+
+/** @return a copy of this frame, with any text, made for a container of a different size, which can be used
+ *  in another thread; nullptr if this cannot be done (for example because this is a black frame).
+ */
+shared_ptr<PlayerVideo>
+PlayerVideo::copy_for_size(shared_ptr<const Film> film, dcp::Size size) const
+{
+	auto copy = shallow_copy();
+
+	/* A J2K proxy keeps the last image that it decoded, at the size that was asked for */
+	if (auto j2k = dynamic_pointer_cast<const J2KImageProxy>(_in)) {
+		copy->_in = j2k->copy_without_reduction();
+	}
+
+	if (!copy->reset_metadata(film, size)) {
+		if (!_text) {
+			return {};
+		}
+		/* For example a subtitle over black: keep the text, with our black picture at the new size */
+		copy->_inter_size = size;
+		copy->_out_size = size;
+	}
+
+	if (_text) {
+		/* shortcut: the text is scaled from our size; render it again if it looks too soft */
+		auto const x = static_cast<double>(size.width) / _out_size.width;
+		auto const y = static_cast<double>(size.height) / _out_size.height;
+		auto const text_size = dcp::Size(
+			std::max(1L, std::lrint(_text->image->size().width * x)),
+			std::max(1L, std::lrint(_text->image->size().height * y))
+			);
+		copy->_text = PositionImage(
+			Image::ensure_alignment(_text->image, Image::Alignment::PADDED)->scale(
+				text_size, dcp::YUVToRGB::REC709, AV_PIX_FMT_BGRA, Image::Alignment::PADDED, false
+				),
+			Position<int>(std::lrint(_text->position.x * x), std::lrint(_text->position.y * y))
+			);
+	}
+
+	return copy;
 }
 
 

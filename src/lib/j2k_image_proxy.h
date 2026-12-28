@@ -67,6 +67,11 @@ public:
 	bool same(std::shared_ptr<const ImageProxy>) const override;
 	int prepare(Image::Alignment alignment, boost::optional<dcp::Size> = boost::optional<dcp::Size>()) const override;
 
+	/** @return a proxy of the same data which shares no decoded image with this one and decodes at full size */
+	std::shared_ptr<J2KImageProxy> copy_without_reduction() const {
+		return std::make_shared<J2KImageProxy>(dcp::ArrayData(_data->data(), _data->size()), _size, _pixel_format);
+	}
+
 	std::shared_ptr<const dcp::Data> j2k() const {
 		return _data;
 	}

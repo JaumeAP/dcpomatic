@@ -702,6 +702,18 @@ public:
 		return _enable_player_http_server;
 	}
 
+	/** @return the display name of the Blackmagic DeckLink device that a viewer should also show its video on,
+	 *  or none.
+	 */
+	boost::optional<std::string> decklink_output() const {
+		return _decklink_output;
+	}
+
+	/** @return true if the Blackmagic DeckLink output should be dual-link SDI carrying 12-bit RGB, false for one link */
+	bool decklink_dual_link() const {
+		return _decklink_dual_link;
+	}
+
 	int player_http_server_port() const {
 		return _player_http_server_port;
 	}
@@ -1292,6 +1304,14 @@ public:
 		maybe_set(_enable_player_http_server, enable);
 	}
 
+	void set_decklink_output(boost::optional<std::string> device) {
+		maybe_set(_decklink_output, device);
+	}
+
+	void set_decklink_dual_link(bool dual_link) {
+		maybe_set(_decklink_dual_link, dual_link);
+	}
+
 	void set_player_http_server_port(int port) {
 		maybe_set(_player_http_server_port, port);
 	}
@@ -1559,6 +1579,8 @@ private:
 	bool _add_multiple_open_text_languages_to_isdcf_name;
 	bool _enable_player_http_server;
 	int _player_http_server_port;
+	boost::optional<std::string> _decklink_output;
+	bool _decklink_dual_link;
 	bool _relative_paths;
 	bool _layout_for_short_screen;
 	bool _enable_gpu;

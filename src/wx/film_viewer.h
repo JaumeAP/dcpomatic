@@ -183,7 +183,9 @@ public:
 
 	Frame average_latency() const;
 
-	/** The image we are viewing changed: call last_image() to get the image */
+	/** The image we are viewing changed: call last_image() to get the image, which is null if there is
+	 *  nothing to show.
+	 */
 	boost::signals2::signal<void ()> ImageChanged;
 	std::shared_ptr<const PlayerVideo> last_image() const;
 
@@ -255,6 +257,7 @@ private:
 
 	boost::optional<dcpomatic::Rect<float>> _crop_guess;
 
+	mutable boost::mutex _last_image_mutex;
 	/** Keep track of the image that we were talking about with the last
 	 *  emission of ImageChanged.
 	 */

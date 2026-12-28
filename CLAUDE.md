@@ -16,7 +16,7 @@ This file holds what every session needs. Read `.claude/build-history.md` only b
 1. `env-plus.sh` builds only the old Plus on `upstream/main` (`ca72e35ea`), kept as history.
 1. Libraries: the prefix `/Users/Claude/osx-environment/arm64/11.0` (Carl's `osx-environment`) and the SDK `/Users/Claude/SDK/MacOSX11.0.sdk`. The beta adds the overlay `$C/prefix-v2.19` (FFmpeg 8, libdcp 1.11.2, OpenJPEG with Metal, asdcplib, nlohmann json), and the Plus adds `$C/prefix-plus-beta` (the fork's libdcp) on top. Use the overlays only through their `env*.sh`.
 1. `$C/scripts-reference/` is for reference only: do not run it. The untracked `osx-environment/` in the root of the main checkout is of unknown origin and is not used.
-1. The Plus is the beta plus every pull request open with Carl. The Atmos server, the DeckLink output and the Atmos or IAB label (`immersive_audio_is_dolby`) are only in the Pro (`JaumeAP/dcpomatic-pro`, not public).
+1. The Plus is the beta plus every pull request open with Carl. The Atmos server and the Atmos or IAB label (`immersive_audio_is_dolby`) are only in the Pro (`JaumeAP/dcpomatic-pro`, not public).
 
 ## Rules
 
