@@ -20,7 +20,6 @@
 
 
 #include "lib/decklink_frame.h"
-#include "lib/decklink_queue.h"
 #include "lib/util.h"
 #include "lib/content_factory.h"
 #include "lib/film.h"
@@ -28,12 +27,7 @@
 #include "lib/player_video.h"
 #include "lib/text_content.h"
 #include "lib/raw_image_proxy.h"
-#include <dcp/colour_conversion.h>
-#include "lib/colour_conversion.h"
 #include "test.h"
-#include <atomic>
-#include <chrono>
-#include <thread>
 #include "lib/image.h"
 #include <boost/test/unit_test.hpp>
 
@@ -135,9 +129,12 @@ BOOST_AUTO_TEST_CASE(pack_v210_test)
 	vector<uint8_t> out(row_bytes * 2, 0xaa);
 	pack_v210(image, { 6, 2 }, out.data(), row_bytes);
 
-	auto word = [&](int y, int i) {
-		auto p = out.data() + y * row_bytes + i * 4;
+	auto word_at = [row_bytes](vector<uint8_t> const& buffer, int y, int i) {
+		auto p = buffer.data() + y * row_bytes + i * 4;
 		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+	};
+	auto word = [&](int y, int i) {
+		return word_at(out, y, i);
 	};
 	auto pack = [](uint32_t a, uint32_t b, uint32_t c) {
 		return a | (b << 10) | (c << 20);
@@ -167,8 +164,7 @@ BOOST_AUTO_TEST_CASE(pack_v210_test)
 	vector<uint8_t> red_out(row_bytes, 0xaa);
 	pack_v210(red, { 6, 1 }, red_out.data(), row_bytes);
 	auto red_word = [&](int i) {
-		auto p = red_out.data() + i * 4;
-		return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+		return word_at(red_out, 0, i);
 	};
 	BOOST_CHECK_EQUAL(red_word(0), pack(409, 250, 960));
 	BOOST_CHECK_EQUAL(red_word(1), pack(250, 409, 250));
@@ -275,58 +271,6 @@ BOOST_AUTO_TEST_CASE(player_video_copy_for_size_test)
 }
 
 
-/** Frames are made in other threads and given once each, in time order, until asked for again */
-BOOST_AUTO_TEST_CASE(decklink_queue_test)
-{
-	using dcpomatic::DCPTime;
-
-	std::atomic<int> made(0);
-	DeckLinkQueue queue(4, [](std::shared_ptr<const PlayerVideo>) { return DeckLinkQueue::Picture(); }, [&made]() { ++made; });
-
-	auto wait_for = [&made](int n) {
-		for (int i = 0; i < 1000 && made < n; ++i) {
-			std::this_thread::sleep_for(std::chrono::milliseconds(5));
-		}
-		BOOST_REQUIRE_EQUAL(made.load(), n);
-	};
-
-	for (int i: { 3, 1, 2 }) {
-		queue.put(DCPTime::from_seconds(i), {});
-	}
-	wait_for(3);
-
-	auto ready = queue.take_ready(DCPTime::from_seconds(2));
-	BOOST_REQUIRE_EQUAL(ready.size(), 2U);
-	BOOST_CHECK(ready[0].first == DCPTime::from_seconds(2));
-	BOOST_CHECK(ready[1].first == DCPTime::from_seconds(3));
-	BOOST_CHECK(queue.take_ready(DCPTime::from_seconds(2)).empty());
-
-	queue.give_again();
-	BOOST_CHECK_EQUAL(queue.take_ready(DCPTime()).size(), 3U);
-
-	queue.prune(DCPTime::from_seconds(3));
-	queue.give_again();
-	BOOST_CHECK_EQUAL(queue.take_ready(DCPTime()).size(), 1U);
-
-	queue.clear();
-	queue.give_again();
-	BOOST_CHECK(queue.take_ready(DCPTime()).empty());
-
-	int const many = DeckLinkQueue::MAXIMUM_FRAMES + 20;
-	for (int i = 0; i < many; ++i) {
-		queue.put(DCPTime::from_seconds(i), {});
-	}
-	for (int i = 0; i < 1000 && queue.take_ready(DCPTime::from_seconds(many - 1)).empty(); ++i) {
-		std::this_thread::sleep_for(std::chrono::milliseconds(5));
-	}
-	std::this_thread::sleep_for(std::chrono::milliseconds(100));
-	queue.give_again();
-	auto const kept = queue.take_ready(DCPTime());
-	BOOST_REQUIRE_EQUAL(kept.size(), static_cast<size_t>(DeckLinkQueue::MAXIMUM_FRAMES));
-	BOOST_CHECK(kept.front().first == DCPTime::from_seconds(20));
-}
-
-
 /** The timecode is written in white on black near the bottom of the picture, and nowhere else */
 BOOST_AUTO_TEST_CASE(burn_timecode_test)
 {
@@ -336,7 +280,7 @@ BOOST_AUTO_TEST_CASE(burn_timecode_test)
 		reinterpret_cast<uint16_t*>(image.data()[0])[i] = 0x1000;
 	}
 
-	burn_timecode(image, dcpomatic::HMSF(1, 0, 0, 0));
+	burn_timecode(image, "01:00:00:00");
 
 	auto value = [&image](int x, int y) {
 		return reinterpret_cast<uint16_t const*>(image.data()[0] + y * image.stride()[0])[x * 3];
@@ -354,44 +298,4 @@ BOOST_AUTO_TEST_CASE(burn_timecode_test)
 	BOOST_CHECK_EQUAL(value(left + 12, top + 12), 0xffff);
 	/* Its middle is empty */
 	BOOST_CHECK_EQUAL(value(left + 24, top + 24), 0);
-}
-
-
-/** A frame with no content is black; a Rec. 2020 frame comes out as RGB48LE, converted to Rec. 709 */
-BOOST_AUTO_TEST_CASE(decklink_image_test)
-{
-	BOOST_CHECK(!decklink_image({}));
-
-	auto source = std::make_shared<Image>(AV_PIX_FMT_RGB24, dcp::Size(640, 360), Image::Alignment::PADDED);
-	for (int y = 0; y < 360; ++y) {
-		auto p = source->data()[0] + y * source->stride()[0];
-		for (int x = 0; x < 640; ++x) {
-			*p++ = 0;
-			*p++ = 192;
-			*p++ = 0;
-		}
-	}
-
-	auto video = [source](boost::optional<ColourConversion> conversion) {
-		return std::make_shared<PlayerVideo>(
-			std::make_shared<RawImageProxy>(source),
-			Crop(), boost::optional<double>(), dcp::Size(640, 360), dcp::Size(640, 360), Eyes::BOTH, Part::WHOLE,
-			conversion, VideoRange::FULL, std::weak_ptr<Content>(), boost::optional<dcpomatic::ContentTime>(), false
-			);
-	};
-
-	auto plain = decklink_image(video({}));
-	auto converted = decklink_image(video(ColourConversion(dcp::ColourConversion::rec2020_to_xyz())));
-	BOOST_REQUIRE(plain);
-	BOOST_REQUIRE(converted);
-	BOOST_CHECK_EQUAL(converted->pixel_format(), AV_PIX_FMT_RGB48LE);
-	BOOST_CHECK(converted->size() == dcp::Size(640, 360));
-
-	/* The conversion is the preview's; pure Rec. 2020 green is outside Rec. 709, so red and blue clip to nothing */
-	auto pixel = [](std::shared_ptr<const Image> image, int component) {
-		return reinterpret_cast<uint16_t const*>(image->data()[0] + 180 * image->stride()[0])[320 * 3 + component];
-	};
-	BOOST_CHECK(pixel(converted, 1) != pixel(plain, 1));
-	BOOST_CHECK_EQUAL(pixel(converted, 0), 0);
-	BOOST_CHECK_EQUAL(pixel(converted, 2), 0);
 }

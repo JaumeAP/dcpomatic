@@ -729,6 +729,11 @@ public:
 		return _decklink_burn_timecode;
 	}
 
+	/** @return true to show 3D films on the Blackmagic device as red/cyan anaglyph, false to show one eye */
+	bool decklink_anaglyph() const {
+		return _decklink_anaglyph;
+	}
+
 	int player_http_server_port() const {
 		return _player_http_server_port;
 	}
@@ -1335,6 +1340,10 @@ public:
 		maybe_set(_decklink_offset, offset);
 	}
 
+	void set_decklink_anaglyph(bool anaglyph) {
+		maybe_set(_decklink_anaglyph, anaglyph);
+	}
+
 	void set_decklink_burn_timecode(bool burn) {
 		maybe_set(_decklink_burn_timecode, burn);
 	}
@@ -1611,6 +1620,7 @@ private:
 	bool _decklink_444;
 	int _decklink_offset;
 	bool _decklink_burn_timecode;
+	bool _decklink_anaglyph;
 	bool _relative_paths;
 	bool _layout_for_short_screen;
 	bool _enable_gpu;

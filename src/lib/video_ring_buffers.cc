@@ -92,6 +92,14 @@ VideoRingBuffers::memory_used() const
 }
 
 
+std::vector<pair<shared_ptr<PlayerVideo>, DCPTime>>
+VideoRingBuffers::frames() const
+{
+	boost::mutex::scoped_lock lm(_mutex);
+	return { _data.begin(), _data.end() };
+}
+
+
 void
 VideoRingBuffers::reset_metadata(shared_ptr<const Film> film, dcp::Size player_video_container_size)
 {

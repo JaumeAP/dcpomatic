@@ -222,6 +222,7 @@ Config::set_defaults()
 	_decklink_444 = false;
 	_decklink_offset = 0;
 	_decklink_burn_timecode = false;
+	_decklink_anaglyph = false;
 	_relative_paths = false;
 	_layout_for_short_screen = false;
 	_enable_gpu = false;
@@ -774,6 +775,7 @@ try
 	_decklink_444 = f.optional_bool_child("DeckLink444").get_value_or(false);
 	_decklink_offset = f.optional_number_child<int>("DeckLinkOffset").get_value_or(0);
 	_decklink_burn_timecode = f.optional_bool_child("DeckLinkBurnTimecode").get_value_or(false);
+	_decklink_anaglyph = f.optional_bool_child("DeckLinkAnaglyph").get_value_or(false);
 	_relative_paths = f.optional_bool_child("RelativePaths").get_value_or(false);
 	_layout_for_short_screen = f.optional_bool_child("LayoutForShortScreen").get_value_or(false);
 	_enable_gpu = f.optional_bool_child("EnableGPU").get_value_or(false);
@@ -1302,6 +1304,10 @@ Config::write_config() const
 		 * after the sound (negative to show it earlier); absent for 0.
 		 */
 		cxml::add_text_child(root, "DeckLinkOffset", fmt::to_string(_decklink_offset));
+	}
+	if (_decklink_anaglyph) {
+		/* [XML] DeckLinkAnaglyph 1 to show 3D films on the Blackmagic device as red/cyan anaglyph */
+		cxml::add_text_child(root, "DeckLinkAnaglyph", "1");
 	}
 	if (_decklink_burn_timecode) {
 		/* [XML] DeckLinkBurnTimecode 1 if the timecode should be written on the Blackmagic DeckLink device's picture;

@@ -315,6 +315,7 @@ Butler::seek_unlocked(DCPTime position, bool accurate)
 	_video.clear();
 	_audio.clear();
 	_closed_caption.clear();
+	Buffered({}, {});
 
 	_summon.notify_all();
 }
@@ -422,6 +423,10 @@ Butler::player_change(ChangeType type, int property, bool frequent)
 			auto film = _film.lock();
 			if (film) {
 				_video.reset_metadata(film, _player.video_container_size());
+				/* Anybody keeping their own copies must make them again */
+				for (auto const& i: _video.frames()) {
+					Buffered(i.first, i.second);
+				}
 			}
 		}
 		return;

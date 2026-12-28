@@ -24,9 +24,9 @@
 
 
 #include "dcpomatic_time.h"
-#include "io_context.h"
-#include <boost/asio/executor_work_guard.hpp>
+#include <boost/optional.hpp>
 #include <boost/thread.hpp>
+#include <boost/thread/condition.hpp>
 #include <functional>
 #include <map>
 #include <memory>
@@ -38,22 +38,22 @@ class Image;
 class PlayerVideo;
 
 
-/** @return the RGB48LE image of a frame, as a Blackmagic device should show it, or nullptr for no frame */
-std::shared_ptr<const Image> decklink_image(std::shared_ptr<const PlayerVideo> video);
-
-
 /** Frames which a Blackmagic device will need soon, made ready for it in several threads, since one
- *  thread cannot decode full-size frames as fast as they are shown.
+ *  thread cannot decode full-size frames as fast as they are shown.  Only a window of frames, starting
+ *  at the time being shown, is made, as full-size images are big.
  */
 class DeckLinkQueue
 {
 public:
 	/** The most frames that we keep: more than the viewer decodes in advance */
 	static constexpr size_t MAXIMUM_FRAMES = 96;
+	/** The window until set_window() says otherwise, and the one to use while not playing */
+	static constexpr size_t PAUSED_FRAMES = 4;
 
-	/** A made frame; nullptr is black */
+	/** A made frame */
 	using Picture = std::shared_ptr<const Image>;
-	using Make = std::function<Picture (std::shared_ptr<const PlayerVideo>)>;
+	/** Make a frame; the second argument is the right eye, if the two are to be combined */
+	using Make = std::function<Picture (std::shared_ptr<const PlayerVideo>, std::shared_ptr<const PlayerVideo>)>;
 
 	/** @param ready Called, from one of our threads, when a frame has been made */
 	DeckLinkQueue(int threads, Make make, std::function<void ()> ready);
@@ -63,13 +63,17 @@ public:
 	DeckLinkQueue& operator=(DeckLinkQueue const&) = delete;
 
 	/** Add the frame for a time, replacing any that we have for that time */
-	void put(dcpomatic::DCPTime time, std::shared_ptr<const PlayerVideo> video);
+	void put(dcpomatic::DCPTime time, std::shared_ptr<const PlayerVideo> video, std::shared_ptr<const PlayerVideo> right_eye = {});
+	/** Forget frames before from, and make only the first `frames' frames after it.
+	 *  @param running true if from is moving on by itself, so that frames which cannot be made in time are skipped.
+	 */
+	void set_window(dcpomatic::DCPTime from, size_t frames, bool running);
+	/** @return the frame for a time, if it has been made */
+	boost::optional<Picture> picture(dcpomatic::DCPTime time) const;
 	/** @return the frames at or after from which are ready and have not been given before, in time order */
 	std::vector<std::pair<dcpomatic::DCPTime, Picture>> take_ready(dcpomatic::DCPTime from);
 	/** Give all the frames again from take_ready() */
 	void give_again();
-	/** Forget frames before a time */
-	void prune(dcpomatic::DCPTime before);
 	void clear();
 
 private:
@@ -77,20 +81,32 @@ private:
 	{
 		/** Identifies this frame, as another may take its place before it is made */
 		uint64_t serial = 0;
+		/** These are dropped once the frame is made, as they keep their decoded images */
+		std::shared_ptr<const PlayerVideo> video;
+		std::shared_ptr<const PlayerVideo> right_eye;
 		Picture picture;
+		bool making = false;
 		bool made = false;
 		bool given = false;
 	};
 
-	dcpomatic::io_context _context;
-	boost::asio::executor_work_guard<dcpomatic::io_context::executor_type> _work;
-	boost::thread_group _threads;
+	void thread();
+	std::map<dcpomatic::DCPTime, Entry>::iterator next_to_make();
+
 	Make _make;
 	std::function<void ()> _ready;
 
-	boost::mutex _mutex;
+	mutable boost::mutex _mutex;
+	boost::condition _condition;
 	std::map<dcpomatic::DCPTime, Entry> _frames;
 	uint64_t _serial = 0;
+	dcpomatic::DCPTime _from;
+	size_t _window = PAUSED_FRAMES;
+	bool _running = false;
+	/** How long the last frame took to make */
+	dcpomatic::DCPTime _make_time;
+	bool _stop = false;
+	boost::thread_group _threads;
 };
 
 

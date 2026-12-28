@@ -23,6 +23,7 @@
 #define DCPOMATIC_VIEWER_DECKLINK_OUTPUT_H
 
 
+#include "decklink_output.h"
 #include <boost/optional.hpp>
 #include <boost/signals2.hpp>
 #include <boost/thread/mutex.hpp>
@@ -30,7 +31,6 @@
 #include <string>
 
 
-class DeckLinkOutput;
 class FilmViewer;
 class wxWindow;
 
@@ -57,6 +57,7 @@ private:
 
 	void config_changed();
 	void setup();
+	void rebuffer();
 	void update();
 	void stopped();
 
@@ -65,12 +66,10 @@ private:
 	std::shared_ptr<Device> _device_output = std::make_shared<Device>();
 	/** The settings that the output was set up for */
 	boost::optional<std::string> _device;
-	bool _dual_link = false;
-	bool _rgb_444 = false;
-	int _offset = 0;
-	bool _burn_timecode = false;
+	DeckLinkOutput::Settings _settings;
 	boost::signals2::scoped_connection _image_changed;
 	boost::signals2::scoped_connection _buffered;
+	boost::signals2::scoped_connection _eyes_changed;
 	boost::signals2::scoped_connection _stopped;
 	boost::signals2::scoped_connection _config_changed;
 };

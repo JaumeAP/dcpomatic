@@ -101,7 +101,7 @@ public:
 
 	std::pair<std::shared_ptr<PlayerVideo>, dcpomatic::DCPTime> get_video(Behaviour behaviour, Error* e = nullptr);
 	boost::optional<dcpomatic::DCPTime> get_audio(Behaviour behaviour, float* out, Frame frames);
-	/** A frame has been buffered, to be shown later; emitted from the butler's thread */
+	/** A frame has been buffered, or has changed; a null frame means that all buffered frames have been discarded */
 	boost::signals2::signal<void (std::shared_ptr<PlayerVideo>, dcpomatic::DCPTime)> Buffered;
 
 	boost::optional<TextRingBuffers::Data> get_closed_caption();

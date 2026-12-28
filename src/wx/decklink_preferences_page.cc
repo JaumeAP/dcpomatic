@@ -90,6 +90,10 @@ private:
 		_burn_timecode = new CheckBox(_panel, _("Write the timecode on the picture"));
 		table->Add(_burn_timecode, wxGBPosition(4, 1));
 		_burn_timecode->bind(&DeckLinkPage::burn_timecode_changed, this);
+
+		_anaglyph = new CheckBox(_panel, _("Show 3D films for red/cyan glasses (otherwise one eye, in 2D)"));
+		table->Add(_anaglyph, wxGBPosition(5, 1));
+		_anaglyph->bind(&DeckLinkPage::anaglyph_changed, this);
 	}
 
 	void config_changed(Config::Property) override
@@ -110,10 +114,10 @@ private:
 			_device->SetSelection(std::find(devices.begin(), devices.end(), *device) - devices.begin() + 1);
 		}
 		checked_set(_dual_link, Config::instance()->decklink_dual_link());
-		_dual_link->Enable(_device->GetSelection() > 0);
 		checked_set(_rgb_444, Config::instance()->decklink_444());
 		checked_set(_offset, Config::instance()->decklink_offset());
 		checked_set(_burn_timecode, Config::instance()->decklink_burn_timecode());
+		checked_set(_anaglyph, Config::instance()->decklink_anaglyph());
 		setup_sensitivity();
 	}
 
@@ -123,7 +127,6 @@ private:
 		Config::instance()->set_decklink_output(
 			selection > 0 ? optional<string>(wx_to_std(_device->GetString(selection))) : optional<string>()
 			);
-		_dual_link->Enable(selection > 0);
 		setup_sensitivity();
 	}
 
@@ -147,9 +150,16 @@ private:
 		Config::instance()->set_decklink_burn_timecode(_burn_timecode->get());
 	}
 
+	void anaglyph_changed()
+	{
+		Config::instance()->set_decklink_anaglyph(_anaglyph->get());
+	}
+
 	void setup_sensitivity()
 	{
 		auto const selection = _device->GetSelection();
+		_dual_link->Enable(selection > 0);
+		_anaglyph->Enable(selection > 0);
 		_rgb_444->Enable(selection > 0 && DeckLinkOutput::supports_444(wx_to_std(_device->GetString(selection))));
 		_offset->Enable(selection > 0);
 		_burn_timecode->Enable(selection > 0);
@@ -160,6 +170,7 @@ private:
 	CheckBox* _rgb_444 = nullptr;
 	wxSpinCtrl* _offset = nullptr;
 	CheckBox* _burn_timecode = nullptr;
+	CheckBox* _anaglyph = nullptr;
 };
 
 

@@ -21,16 +21,9 @@
 
 #include "dcpomatic_log.h"
 #include "decklink_queue.h"
-#include "filter.h"
-#include "image.h"
-#include "player_video.h"
 #include "util.h"
-#include "video_filter_graph.h"
-#include "video_filter_graph_set.h"
-#include <dcp/colour_conversion.h>
-extern "C" {
-#include <libavutil/pixfmt.h>
-}
+#include <algorithm>
+#include <chrono>
 
 
 using std::function;
@@ -38,103 +31,145 @@ using std::make_pair;
 using std::pair;
 using std::shared_ptr;
 using std::vector;
+using boost::optional;
 using dcpomatic::DCPTime;
 
 
-shared_ptr<const Image>
-decklink_image(shared_ptr<const PlayerVideo> video)
-{
-	if (!video) {
-		return {};
-	}
-
-	shared_ptr<const Image> image = video->image(force(AV_PIX_FMT_RGB48LE), VideoRange::FULL, false);
-
-	auto const conversion = video->colour_conversion();
-	if (conversion && conversion->about_equal(dcp::ColourConversion::rec2020_to_xyz(), 1e-6)) {
-		/* As the preview does; one graph for each thread, as they cannot be shared */
-		thread_local Filter filter("convert", "convert", "", "colorspace=all=bt709:iall=bt2020");
-		thread_local VideoFilterGraphSet graph({filter}, dcp::Fraction(24, 1));
-		image = graph.get(image->size(), image->pixel_format())->process(image).front();
-		if (image->pixel_format() != AV_PIX_FMT_RGB48LE) {
-			image = Image::ensure_alignment(image, Image::Alignment::PADDED)->scale(
-				image->size(), dcp::YUVToRGB::REC709, AV_PIX_FMT_RGB48LE, Image::Alignment::PADDED, false
-				);
-		}
-		image = Image::ensure_alignment(image, Image::Alignment::COMPACT);
-	}
-
-	return image;
-}
-
-
 DeckLinkQueue::DeckLinkQueue(int threads, Make make, function<void ()> ready)
-	: _work(dcpomatic::make_work_guard(_context))
-	, _make(make)
+	: _make(make)
 	, _ready(ready)
 {
 	for (int i = 0; i < threads; ++i) {
-		_threads.create_thread([this]() { _context.run(); });
+		_threads.create_thread([this]() { thread(); });
 	}
 }
 
 
 DeckLinkQueue::~DeckLinkQueue()
 {
-	_work.reset();
-	_context.stop();
+	{
+		boost::mutex::scoped_lock lm(_mutex);
+		_stop = true;
+		_condition.notify_all();
+	}
 	_threads.join_all();
 }
 
 
 void
-DeckLinkQueue::put(DCPTime time, shared_ptr<const PlayerVideo> video)
+DeckLinkQueue::put(DCPTime time, shared_ptr<const PlayerVideo> video, shared_ptr<const PlayerVideo> right_eye)
 {
-	uint64_t serial = 0;
-	{
-		boost::mutex::scoped_lock lm(_mutex);
-		serial = ++_serial;
-		_frames[time] = Entry{serial, {}, false, false};
-		/* Do not grow for ever while the viewer is moved about without playing */
-		while (_frames.size() > MAXIMUM_FRAMES) {
-			auto const first = _frames.begin();
-			auto const last = std::prev(_frames.end());
-			_frames.erase((time - first->first) > (last->first - time) ? first : last);
+	boost::mutex::scoped_lock lm(_mutex);
+
+	auto& entry = _frames[time];
+	entry = Entry();
+	entry.serial = ++_serial;
+	entry.video = video;
+	entry.right_eye = right_eye;
+
+	while (_frames.size() > MAXIMUM_FRAMES) {
+		_frames.erase(_frames.begin());
+	}
+
+	_condition.notify_all();
+}
+
+
+void
+DeckLinkQueue::set_window(DCPTime from, size_t frames, bool running)
+{
+	boost::mutex::scoped_lock lm(_mutex);
+
+	/* Keep a little of the past: the viewer may stop on a frame which the sound has just gone by */
+	_frames.erase(_frames.begin(), _frames.lower_bound(from - DCPTime::from_seconds(0.5)));
+	_from = from;
+	_window = frames;
+	_running = running;
+	_condition.notify_all();
+}
+
+
+/** Must be called with _mutex held */
+std::map<DCPTime, DeckLinkQueue::Entry>::iterator
+DeckLinkQueue::next_to_make()
+{
+	/* A frame which would be ready after it should have been shown is not worth making.  Allow something
+	 * for using it too, but never skip so far that we go past all that the viewer has given us.
+	 */
+	auto const skip = std::min(_make_time + DCPTime(_make_time.get() / 2), DCPTime::from_seconds(0.75));
+	auto i = _frames.lower_bound(_running ? _from + skip : _from);
+	for (size_t n = 0; i != _frames.end() && n < _window; ++i, ++n) {
+		if (!i->second.making && !i->second.made) {
+			return i;
 		}
 	}
 
-	dcpomatic::post(_context, [this, time, serial, video]() {
-		auto wanted = [this, time, serial]() {
-			auto i = _frames.find(time);
-			return i != _frames.end() && i->second.serial == serial;
-		};
+	return _frames.end();
+}
 
-		{
-			boost::mutex::scoped_lock lm(_mutex);
-			if (!wanted()) {
-				return;
-			}
+
+void
+DeckLinkQueue::thread()
+{
+	start_of_thread("DeckLinkQueue");
+
+	boost::mutex::scoped_lock lm(_mutex);
+	while (!_stop) {
+		auto i = next_to_make();
+		if (i == _frames.end()) {
+			_condition.wait(lm);
+			continue;
 		}
 
+		i->second.making = true;
+		auto const time = i->first;
+		auto const serial = i->second.serial;
+		auto video = i->second.video;
+		auto right_eye = i->second.right_eye;
+		lm.unlock();
+
+		auto const start = std::chrono::steady_clock::now();
 		Picture picture;
+		bool failed = false;
 		try {
-			picture = _make(video);
+			picture = _make(video, right_eye);
 		} catch (std::exception& e) {
 			LOG_ERROR("Could not make a frame for the Blackmagic device: {}", e.what());
-			return;
+			failed = true;
 		}
+		auto const taken = std::chrono::duration<double>(std::chrono::steady_clock::now() - start);
+		video.reset();
+		right_eye.reset();
 
-		{
-			boost::mutex::scoped_lock lm(_mutex);
-			if (!wanted()) {
-				return;
-			}
-			_frames[time].picture = picture;
-			_frames[time].made = true;
+		lm.lock();
+		_make_time = DCPTime::from_seconds(taken.count());
+		auto made = _frames.find(time);
+		/* A failed frame is left as being made, so that it is neither tried again nor given */
+		if (failed || made == _frames.end() || made->second.serial != serial) {
+			continue;
 		}
-
+		made->second.video.reset();
+		made->second.right_eye.reset();
+		made->second.picture = picture;
+		made->second.made = true;
+		lm.unlock();
 		_ready();
-	});
+		lm.lock();
+	}
+}
+
+
+optional<DeckLinkQueue::Picture>
+DeckLinkQueue::picture(DCPTime time) const
+{
+	boost::mutex::scoped_lock lm(_mutex);
+
+	auto i = _frames.find(time);
+	if (i == _frames.end() || !i->second.made) {
+		return {};
+	}
+
+	return i->second.picture;
 }
 
 
@@ -162,14 +197,6 @@ DeckLinkQueue::give_again()
 	for (auto& i: _frames) {
 		i.second.given = false;
 	}
-}
-
-
-void
-DeckLinkQueue::prune(DCPTime before)
-{
-	boost::mutex::scoped_lock lm(_mutex);
-	_frames.erase(_frames.begin(), _frames.lower_bound(before));
 }
 
 

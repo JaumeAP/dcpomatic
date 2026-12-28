@@ -29,9 +29,9 @@
 
 
 #include <dcp/types.h>
-#include "dcpomatic_time.h"
 #include <boost/optional.hpp>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 
@@ -78,7 +78,7 @@ void pack_v210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_by
 
 
 /** Write a timecode, in white on a black box, near the bottom of an RGB48LE image */
-void burn_timecode(Image& image, dcpomatic::HMSF const& time);
+void burn_timecode(Image& image, std::string const& timecode);
 
 
 #endif
