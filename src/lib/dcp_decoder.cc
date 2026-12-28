@@ -256,7 +256,7 @@ DCPDecoder::pass()
 		audio->emit(film(), _dcp_content->audio->stream(), data, ContentTime::from_frames(_offset, vfr) + _next);
 	}
 
-	/* The Atmos may be shorter than the reel */
+	/* The Atmos may be shorter than the reel.  make_dcp() refuses that, but it can still be played */
 	if (_atmos_reader && frame < (*_reel)->atmos()->actual_duration() && (_decode_referenced || !_dcp_content->reference_atmos())) {
 		DCPOMATIC_ASSERT(_atmos_metadata);
 		auto const entry_point = (*_reel)->atmos()->entry_point().get_value_or(0);

@@ -202,20 +202,21 @@ BOOST_AUTO_TEST_CASE(incomplete_reels_test)
 	picture_only->add(complete->main_picture());
 
 	/* Write a CPL with the given reels and import it */
-	auto import = [source_dir](vector<shared_ptr<dcp::Reel>> reels) {
+	auto import = [source_dir](vector<shared_ptr<dcp::Reel>> reels, boost::optional<boost::filesystem::path> other_dir = {}) {
+		auto const dir = other_dir.get_value_or(source_dir);
 		auto cpl = make_shared<dcp::CPL>("Reels", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
 		for (auto reel: reels) {
 			cpl->add(reel);
 		}
-		for (auto const& i: boost::filesystem::directory_iterator(source_dir)) {
+		for (auto const& i: boost::filesystem::directory_iterator(dir)) {
 			if (i.path().extension() == ".xml") {
 				boost::filesystem::remove(i.path());
 			}
 		}
-		dcp::DCP dcp(source_dir);
+		dcp::DCP dcp(dir);
 		dcp.add(cpl);
 		dcp.write_xml();
-		return make_shared<DCPContent>(source_dir);
+		return make_shared<DCPContent>(dir);
 	};
 
 	auto play = [](shared_ptr<Film> film) {
@@ -258,6 +259,15 @@ BOOST_AUTO_TEST_CASE(incomplete_reels_test)
 	check("no_sound_first", { picture_only, complete }, 48, no_sound);
 	check("no_sound_last", { complete, picture_only }, 48, no_sound);
 
+	/* Atmos that is shorter than its reel would put later Atmos out of sync */
+	auto short_atmos = make_shared<dcp::ReelAtmosAsset>(make_shared<dcp::AtmosAsset>(source_dir / "atmos.mxf"), 0);
+	short_atmos->set_duration(12);
+	auto with_short_atmos = make_shared<dcp::Reel>();
+	with_short_atmos->add(complete->main_picture());
+	with_short_atmos->add(complete->main_sound());
+	with_short_atmos->add(short_atmos);
+	check("short_atmos", {with_short_atmos}, 24, "Some of your content is a DCP that has a reel with Atmos that is shorter than the reel.  Before making a DCP, trim the part of that reel that has no Atmos.");
+
 	/* Trim the bad reel out */
 	auto trimmed = import({complete, sound_only});
 	auto trimmed_film = new_test_film("incomplete_reels_test_trimmed", { trimmed });
@@ -299,15 +309,7 @@ BOOST_AUTO_TEST_CASE(incomplete_reels_test)
 	BOOST_REQUIRE_EQUAL(fast_reel->duration(), 49);
 	auto fast_sound_only = make_shared<dcp::Reel>();
 	fast_sound_only->add(fast_reel->main_sound());
-	auto fast_cpl = make_shared<dcp::CPL>("Reels", dcp::ContentKind::TEST, dcp::Standard::SMPTE);
-	for (auto reel: { fast_reel, fast_reel, fast_reel, fast_reel, fast_sound_only }) {
-		fast_cpl->add(reel);
-	}
-	auto const fast_cpl_id = fast_cpl->id();
-	fast_dcp.add(fast_cpl);
-	fast_dcp.write_xml();
-	auto fast_content = make_shared<DCPContent>(fast_dcp.directory());
-	fast_content->set_cpl(fast_cpl_id);
+	auto fast_content = import({fast_reel, fast_reel, fast_reel, fast_reel, fast_sound_only}, fast_dcp.directory());
 	auto slow_film = new_test_film("incomplete_reels_test_slow", { fast_content });
 	slow_film->set_video_frame_rate(24);
 	BOOST_CHECK_EQUAL(make(slow_film), no_picture);

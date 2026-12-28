@@ -316,7 +316,7 @@ DCPExaminer::DCPExaminer(shared_ptr<const DCPContent> content, bool tolerant, op
 		/* The DCP is as long as all its reels, also those with no picture or no sound */
 		_video_length += length;
 		if (!reel->main_sound()) {
-			time_without_sound += length_time;
+			time_without_sound += dcpomatic::ContentTime::from_frames(length, length_asset->edit_rate().as_float());
 		}
 
 		_reel_lengths.push_back(length);
