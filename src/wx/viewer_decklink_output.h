@@ -24,7 +24,6 @@
 
 
 #include "decklink_output.h"
-#include "lib/change_signaller.h"
 #include <boost/optional.hpp>
 #include <boost/signals2.hpp>
 #include <boost/thread/mutex.hpp>
@@ -32,7 +31,6 @@
 #include <string>
 
 
-class Film;
 class FilmViewer;
 class wxWindow;
 
@@ -62,7 +60,7 @@ private:
 	void rebuffer();
 	void update();
 	void stopped();
-	void content_changed(ChangeType type, int property, bool frequent);
+	void quick_refreshed();
 
 	wxWindow* _parent;
 	FilmViewer& _viewer;
@@ -75,9 +73,9 @@ private:
 	boost::signals2::scoped_connection _eyes_changed;
 	boost::signals2::scoped_connection _stopped;
 	boost::signals2::scoped_connection _config_changed;
-	/** The film whose content changes we are watching */
-	std::shared_ptr<const Film> _film;
-	boost::signals2::scoped_connection _content_changed;
+	boost::signals2::scoped_connection _quick_refreshed;
+	/** Lets anything left for idle time find out that we have gone */
+	std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
 };
 
 

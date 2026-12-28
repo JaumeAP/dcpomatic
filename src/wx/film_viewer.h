@@ -193,6 +193,8 @@ public:
 	/** As Butler::Buffered; emitted from the butler's thread or the GUI thread */
 	boost::signals2::signal<void (std::shared_ptr<PlayerVideo>, dcpomatic::DCPTime)> Buffered;
 	std::shared_ptr<const PlayerVideo> last_image() const;
+	/** The frame on screen has been remade for new settings, without being buffered again */
+	boost::signals2::signal<void ()> QuickRefreshed;
 	/** The eye shown for 3D films is about to change */
 	boost::signals2::signal<void (Eyes)> EyesChanged;
 
