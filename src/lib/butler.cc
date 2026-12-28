@@ -351,16 +351,20 @@ catch (...)
 void
 Butler::video(shared_ptr<PlayerVideo> video, DCPTime time)
 {
-	boost::mutex::scoped_lock lm(_mutex);
+	{
+		boost::mutex::scoped_lock lm(_mutex);
 
-	if (_pending_seek_position || _disable_video) {
-		/* Don't store any video in these cases */
-		return;
+		if (_pending_seek_position || _disable_video) {
+			/* Don't store any video in these cases */
+			return;
+		}
+
+		dcpomatic::post(_prepare_context, bind(&Butler::prepare, this, weak_ptr<PlayerVideo>(video)));
+
+		_video.put(video, time);
 	}
 
-	dcpomatic::post(_prepare_context, bind(&Butler::prepare, this, weak_ptr<PlayerVideo>(video)));
-
-	_video.put(video, time);
+	Buffered(video, time);
 }
 
 

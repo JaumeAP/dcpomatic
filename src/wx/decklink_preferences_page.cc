@@ -28,6 +28,7 @@
 #include <dcp/warnings.h>
 LIBDCP_DISABLE_WARNINGS
 #include <wx/gbsizer.h>
+#include <wx/spinctrl.h>
 #include <wx/wx.h>
 LIBDCP_ENABLE_WARNINGS
 #include <boost/bind/bind.hpp>
@@ -75,6 +76,20 @@ private:
 
 		_device->Bind(wxEVT_CHOICE, boost::bind(&DeckLinkPage::device_changed, this));
 		_dual_link->bind(&DeckLinkPage::dual_link_changed, this);
+
+		_rgb_444 = new CheckBox(_panel, _("RGB 4:4:4 on a single SDI link"));
+		table->Add(_rgb_444, wxGBPosition(2, 1));
+		_rgb_444->bind(&DeckLinkPage::rgb_444_changed, this);
+
+		add_label_to_sizer(table, _panel, _("Picture delay after the sound (ms)"), true, wxGBPosition(3, 0));
+		_offset = new wxSpinCtrl(_panel, wxID_ANY);
+		_offset->SetRange(-500, 500);
+		table->Add(_offset, wxGBPosition(3, 1));
+		_offset->Bind(wxEVT_SPINCTRL, boost::bind(&DeckLinkPage::offset_changed, this));
+
+		_burn_timecode = new CheckBox(_panel, _("Write the timecode on the picture"));
+		table->Add(_burn_timecode, wxGBPosition(4, 1));
+		_burn_timecode->bind(&DeckLinkPage::burn_timecode_changed, this);
 	}
 
 	void config_changed(Config::Property) override
@@ -96,6 +111,10 @@ private:
 		}
 		checked_set(_dual_link, Config::instance()->decklink_dual_link());
 		_dual_link->Enable(_device->GetSelection() > 0);
+		checked_set(_rgb_444, Config::instance()->decklink_444());
+		checked_set(_offset, Config::instance()->decklink_offset());
+		checked_set(_burn_timecode, Config::instance()->decklink_burn_timecode());
+		setup_sensitivity();
 	}
 
 	void device_changed()
@@ -105,6 +124,7 @@ private:
 			selection > 0 ? optional<string>(wx_to_std(_device->GetString(selection))) : optional<string>()
 			);
 		_dual_link->Enable(selection > 0);
+		setup_sensitivity();
 	}
 
 	void dual_link_changed()
@@ -112,8 +132,34 @@ private:
 		Config::instance()->set_decklink_dual_link(_dual_link->get());
 	}
 
+	void rgb_444_changed()
+	{
+		Config::instance()->set_decklink_444(_rgb_444->get());
+	}
+
+	void offset_changed()
+	{
+		Config::instance()->set_decklink_offset(_offset->GetValue());
+	}
+
+	void burn_timecode_changed()
+	{
+		Config::instance()->set_decklink_burn_timecode(_burn_timecode->get());
+	}
+
+	void setup_sensitivity()
+	{
+		auto const selection = _device->GetSelection();
+		_rgb_444->Enable(selection > 0 && DeckLinkOutput::supports_444(wx_to_std(_device->GetString(selection))));
+		_offset->Enable(selection > 0);
+		_burn_timecode->Enable(selection > 0);
+	}
+
 	wxChoice* _device = nullptr;
 	CheckBox* _dual_link = nullptr;
+	CheckBox* _rgb_444 = nullptr;
+	wxSpinCtrl* _offset = nullptr;
+	CheckBox* _burn_timecode = nullptr;
 };
 
 

@@ -22,6 +22,7 @@
 #include "dcpomatic_assert.h"
 #include "decklink_frame.h"
 #include "image.h"
+#include <fmt/format.h>
 #include <algorithm>
 #include <cmath>
 
@@ -237,6 +238,49 @@ pack_v210(Image const& image, dcp::Size frame, uint8_t* out, int out_row_bytes)
 			write_little_endian(words + 4, p[1].y | (c2.cb << 10) | (p[2].y << 20));
 			write_little_endian(words + 8, c2.cr | (p[3].y << 10) | (c4.cb << 20));
 			write_little_endian(words + 12, p[4].y | (c4.cr << 10) | (p[5].y << 20));
+		}
+	}
+}
+
+
+void
+burn_timecode(Image& image, dcpomatic::HMSF const& time)
+{
+	DCPOMATIC_ASSERT(image.pixel_format() == AV_PIX_FMT_RGB48LE);
+
+	/* The digits 0 to 9 and a colon, each 5 rows of 3 dots, the top row in the highest bits */
+	static uint16_t const glyphs[] = {
+		0x7b6f, 0x2c97, 0x73e7, 0x73cf, 0x5bc9, 0x79cf, 0x79ef, 0x7249, 0x7bef, 0x7bcf, 0x0410
+	};
+
+	auto const text = fmt::format("{:02}:{:02}:{:02}:{:02}", time.h, time.m, time.s, time.f);
+	auto const size = image.size();
+	/* The size of a dot, so that the box is a little over a quarter of the width of a 2K picture */
+	auto const dot = std::max(1, size.width / 160);
+	auto const width = static_cast<int>(text.length() * 4 + 1) * dot;
+	auto const height = 7 * dot;
+	auto const left = (size.width - width) / 2;
+	auto const top = size.height - height - size.height / 20;
+	if (left < 0 || top < 0) {
+		return;
+	}
+
+	for (int y = 0; y < height; ++y) {
+		auto row = reinterpret_cast<uint16_t*>(image.data()[0] + (top + y) * image.stride()[0]) + left * 3;
+		for (int x = 0; x < width; ++x) {
+			/* Which dot of which character this is, leaving a border of one dot and one between characters */
+			auto const dot_x = x / dot - 1;
+			auto const dot_y = y / dot - 1;
+			bool lit = false;
+			if (dot_x >= 0 && dot_y >= 0 && dot_y < 5 && dot_x % 4 < 3 && dot_x / 4 < static_cast<int>(text.length())) {
+				auto const character = text[dot_x / 4];
+				auto const glyph = glyphs[character == ':' ? 10 : character - '0'];
+				lit = glyph & (1 << (14 - (dot_y * 3 + dot_x % 4)));
+			}
+			auto const value = lit ? 0xffff : 0;
+			*row++ = value;
+			*row++ = value;
+			*row++ = value;
 		}
 	}
 }

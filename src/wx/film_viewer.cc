@@ -320,6 +320,10 @@ FilmViewer::create_butler()
 		(Config::instance()->sound() && audio.isStreamOpen()) ? Butler::Audio::ENABLED : Butler::Audio::DISABLED
 		);
 
+	_butler->Buffered.connect([this](shared_ptr<PlayerVideo> video, DCPTime time) {
+		Buffered(video, time);
+	});
+
 	_closed_captions_dialog->set_butler(_butler);
 
 	resume();

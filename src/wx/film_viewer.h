@@ -187,6 +187,8 @@ public:
 	 *  nothing to show.
 	 */
 	boost::signals2::signal<void ()> ImageChanged;
+	/** A frame which will be shown later has been buffered; emitted from the butler's thread */
+	boost::signals2::signal<void (std::shared_ptr<PlayerVideo>, dcpomatic::DCPTime)> Buffered;
 	std::shared_ptr<const PlayerVideo> last_image() const;
 
 	boost::signals2::signal<void ()> Started;
