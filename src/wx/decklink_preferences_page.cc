@@ -21,8 +21,7 @@
 
 #include "check_box.h"
 #include "decklink_output.h"
-#include "film_viewer.h"
-#include "player_decklink_output.h"
+#include "decklink_preferences_page.h"
 #include "preferences_page.h"
 #include "wx_util.h"
 #include "lib/config.h"
@@ -35,7 +34,6 @@ LIBDCP_ENABLE_WARNINGS
 #include <algorithm>
 
 
-using std::make_unique;
 using std::string;
 using boost::optional;
 
@@ -84,7 +82,7 @@ private:
 		_device->Clear();
 		_device->Append(_("None"));
 		auto devices = DeckLinkOutput::devices();
-		auto const device = Config::instance()->player_decklink_output();
+		auto const device = Config::instance()->decklink_output();
 		/* Keep a configured device that is not connected now, so that it is not forgotten */
 		if (device && std::find(devices.begin(), devices.end(), *device) == devices.end()) {
 			devices.push_back(*device);
@@ -96,14 +94,14 @@ private:
 		if (device) {
 			_device->SetSelection(std::find(devices.begin(), devices.end(), *device) - devices.begin() + 1);
 		}
-		checked_set(_dual_link, Config::instance()->player_decklink_dual_link());
+		checked_set(_dual_link, Config::instance()->decklink_dual_link());
 		_dual_link->Enable(_device->GetSelection() > 0);
 	}
 
 	void device_changed()
 	{
 		auto const selection = _device->GetSelection();
-		Config::instance()->set_player_decklink_output(
+		Config::instance()->set_decklink_output(
 			selection > 0 ? optional<string>(wx_to_std(_device->GetString(selection))) : optional<string>()
 			);
 		_dual_link->Enable(selection > 0);
@@ -111,7 +109,7 @@ private:
 
 	void dual_link_changed()
 	{
-		Config::instance()->set_player_decklink_dual_link(_dual_link->get());
+		Config::instance()->set_decklink_dual_link(_dual_link->get());
 	}
 
 	wxChoice* _device = nullptr;
@@ -122,70 +120,8 @@ private:
 }
 
 
-PlayerDeckLinkOutput::PlayerDeckLinkOutput(wxWindow* parent, FilmViewer& viewer)
-	: _parent(parent)
-	, _viewer(viewer)
-{
-	_image_changed = _viewer.ImageChanged.connect(boost::bind(&PlayerDeckLinkOutput::update, this));
-	_cleared = _viewer.Cleared.connect([this]() {
-		if (_output) {
-			_output->show_black();
-		}
-	});
-	setup();
-}
-
-
-PlayerDeckLinkOutput::~PlayerDeckLinkOutput() = default;
-
-
-void
-PlayerDeckLinkOutput::config_changed()
-{
-	auto config = Config::instance();
-	if (config->player_decklink_output() != _device || config->player_decklink_dual_link() != _dual_link) {
-		setup();
-	}
-}
-
-
 wxPreferencesPage*
-PlayerDeckLinkOutput::preferences_page(wxSize const& panel_size, int border)
+create_decklink_preferences_page(wxSize const& panel_size, int border)
 {
 	return new DeckLinkPage(panel_size, border);
-}
-
-
-void
-PlayerDeckLinkOutput::setup()
-{
-	_output.reset();
-
-	_device = Config::instance()->player_decklink_output();
-	_dual_link = Config::instance()->player_decklink_dual_link();
-	if (!_device) {
-		return;
-	}
-
-	try {
-		_output = make_unique<DeckLinkOutput>(*_device, _dual_link);
-	} catch (std::exception& e) {
-		error_dialog(_parent, wxString::Format(_("Could not show video on the Blackmagic device %s."), std_to_wx(*_device)), std_to_wx(e.what()));
-		return;
-	}
-
-	update();
-}
-
-
-/** Show the frame that the viewer is showing on the Blackmagic device too, if there is one */
-void
-PlayerDeckLinkOutput::update()
-{
-	auto film = _viewer.film();
-	if (_output && film) {
-		if (auto image = _viewer.last_image()) {
-			_output->show(image, film);
-		}
-	}
 }

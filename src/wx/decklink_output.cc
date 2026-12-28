@@ -108,6 +108,10 @@ DeckLinkOutput::DeckLinkOutput(string const& device, bool dual_link)
 		linked = _configuration->SetInt(
 			bmdDeckLinkConfigSDIOutputLinkConfiguration, dual_link ? bmdLinkConfigurationDualLink : bmdLinkConfigurationSingleLink
 			) == S_OK;
+		if (dual_link) {
+			/* Without this the two cables may carry 4:2:2 */
+			linked = linked && _configuration->SetFlag(bmdDeckLinkConfig444SDIVideoOutput, true) == S_OK;
+		}
 	}
 	if (dual_link && !linked) {
 		if (_configuration) {
@@ -230,7 +234,7 @@ DeckLinkOutput::set_mode(dcp::Size size, int frame_rate)
 		return false;
 	}
 
-	/* RGB keeps all of the colour; SDI-only devices such as the Mini Monitor 4K may take only Y'CbCr */
+	/* RGB keeps all of the colour (on one link the driver's 4:4:4 setting says what SDI carries); SDI-only devices such as the Mini Monitor 4K may take only Y'CbCr */
 	auto supports = [this, &mode](BMDPixelFormat format, BMDSupportedVideoModeFlags flags) {
 		BMDDisplayMode actual;
 		bool supported = false;

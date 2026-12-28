@@ -221,8 +221,8 @@ colour, then the highest frame rate.
 
 ## How the output works
 
-1. `src/wx/player_decklink_output.{h,cc}` (`PlayerDeckLinkOutput`) connects the output to the player's viewer and
-   holds its preferences page; `PlayerFrame` and `DOMFrame` create it.
+1. `src/wx/viewer_decklink_output.{h,cc}` (`ViewerDeckLinkOutput`) connects the output to a viewer; `PlayerFrame` and
+   `DOMFrame` create it. `src/wx/decklink_preferences_page.{h,cc}` is its preferences page.
 1. `src/wx/decklink_output.{h,cc}` (`DeckLinkOutput`) takes each frame the player shows, makes it
    again at the DCP's size on its own thread and shows it with `DisplayVideoFrameSync`.
 1. The mode is the smallest one the card offers that holds the DCP's frame at exactly its frame

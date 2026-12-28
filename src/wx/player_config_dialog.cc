@@ -38,7 +38,7 @@
 #include "nag_dialog.h"
 #include "name_format_editor.h"
 #ifdef DCPOMATIC_OSX
-#include "player_decklink_output.h"
+#include "decklink_preferences_page.h"
 #endif
 #include "preferences_page.h"
 #include "ratio_picker.h"
@@ -449,7 +449,7 @@ create_player_config_dialog()
 	e->AddPage(new preferences::KeysPage(ps, border));
 	e->AddPage(new PlayerAdvancedPage(ps, border));
 #ifdef DCPOMATIC_OSX
-	e->AddPage(PlayerDeckLinkOutput::preferences_page(ps, border));
+	e->AddPage(create_decklink_preferences_page(ps, border));
 #endif
 	return e;
 }

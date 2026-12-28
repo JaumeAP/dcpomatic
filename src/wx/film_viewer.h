@@ -173,6 +173,7 @@ public:
 	}
 	void finished();
 	void image_changed(std::shared_ptr<PlayerVideo> video);
+	void clear_last_image();
 	boost::optional<dcpomatic::Rect<float>> crop_guess() const {
 		return _crop_guess;
 	}
@@ -257,10 +258,10 @@ private:
 
 	boost::optional<dcpomatic::Rect<float>> _crop_guess;
 
+	mutable boost::mutex _last_image_mutex;
 	/** Keep track of the image that we were talking about with the last
 	 *  emission of ImageChanged.
 	 */
-	mutable boost::mutex _last_image_mutex;
 	std::shared_ptr<const PlayerVideo> _last_image;
 
 	/** Last return value from RtAudio's getStreamTime: the current stream

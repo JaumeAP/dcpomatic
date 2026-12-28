@@ -44,7 +44,7 @@
 #include "name_format_editor.h"
 #include "password_entry.h"
 #ifdef DCPOMATIC_OSX
-#include "player_decklink_output.h"
+#include "decklink_preferences_page.h"
 #endif
 #include "preferences_page.h"
 #include "region_subtag_widget.h"
@@ -1766,7 +1766,7 @@ private:
 
 
 wxPreferencesEditor*
-create_full_config_dialog()
+create_full_config_dialog(bool decklink)
 {
 	auto e = new wxPreferencesEditor();
 
@@ -1785,7 +1785,11 @@ create_full_config_dialog()
 	e->AddPage(new FullGeneralPage(ps, border));
 	e->AddPage(new preferences::SoundPage(ps, border, preferences::SoundPage::Purpose::MAIN));
 #ifdef DCPOMATIC_OSX
-	e->AddPage(PlayerDeckLinkOutput::preferences_page(ps, border));
+	if (decklink) {
+		e->AddPage(create_decklink_preferences_page(ps, border));
+	}
+#else
+	LIBDCP_UNUSED(decklink);
 #endif
 	e->AddPage(new DefaultsPage(ps, border));
 	e->AddPage(new EncodingServersPage(ps, border));

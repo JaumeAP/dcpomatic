@@ -19,8 +19,8 @@
 */
 
 
-#ifndef DCPOMATIC_PLAYER_DECKLINK_OUTPUT_H
-#define DCPOMATIC_PLAYER_DECKLINK_OUTPUT_H
+#ifndef DCPOMATIC_VIEWER_DECKLINK_OUTPUT_H
+#define DCPOMATIC_VIEWER_DECKLINK_OUTPUT_H
 
 
 #include <boost/optional.hpp>
@@ -31,30 +31,23 @@
 
 class DeckLinkOutput;
 class FilmViewer;
-class wxPreferencesPage;
-class wxSize;
 class wxWindow;
 
 
-/** The player's side of DeckLinkOutput: also shows the player's video on the Blackmagic DeckLink device set in
- *  Config::player_decklink_output() (macOS only).
+/** Also shows the video of a FilmViewer on the Blackmagic DeckLink device set in
+ *  Config::decklink_output() (macOS only).
  */
-class PlayerDeckLinkOutput
+class ViewerDeckLinkOutput
 {
 public:
-	PlayerDeckLinkOutput(wxWindow* parent, FilmViewer& viewer);
-	~PlayerDeckLinkOutput();
+	ViewerDeckLinkOutput(wxWindow* parent, FilmViewer& viewer);
+	~ViewerDeckLinkOutput();
 
-	PlayerDeckLinkOutput(PlayerDeckLinkOutput const&) = delete;
-	PlayerDeckLinkOutput& operator=(PlayerDeckLinkOutput const&) = delete;
-
-	/** Call when the configuration has changed */
-	void config_changed();
-
-	/** @return the preferences page that chooses the device */
-	static wxPreferencesPage* preferences_page(wxSize const& panel_size, int border);
+	ViewerDeckLinkOutput(ViewerDeckLinkOutput const&) = delete;
+	ViewerDeckLinkOutput& operator=(ViewerDeckLinkOutput const&) = delete;
 
 private:
+	void config_changed();
 	void setup();
 	void update();
 
@@ -67,6 +60,7 @@ private:
 	bool _dual_link = false;
 	boost::signals2::scoped_connection _image_changed;
 	boost::signals2::scoped_connection _cleared;
+	boost::signals2::scoped_connection _config_changed;
 };
 
 

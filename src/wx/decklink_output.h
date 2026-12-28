@@ -38,7 +38,7 @@ class IDeckLinkOutput;
 class PlayerVideo;
 
 
-/** Shows the player's video, at full resolution, on the SDI or HDMI output of a Blackmagic DeckLink or UltraStudio
+/** Shows a viewer's video, at full resolution, on the SDI or HDMI output of a Blackmagic DeckLink or UltraStudio
  *  device, through Blackmagic's Desktop Video driver (which must be installed; it is loaded when needed).
  *
  *  Audio reaches the device through the CoreAudio device "Blackmagic Audio" that the driver adds, chosen in the

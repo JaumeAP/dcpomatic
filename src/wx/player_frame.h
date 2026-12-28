@@ -37,7 +37,7 @@ LIBDCP_ENABLE_WARNINGS
 
 
 class wxPreferencesEditor;
-class PlayerDeckLinkOutput;
+class ViewerDeckLinkOutput;
 class PlayerInformation;
 
 
@@ -179,7 +179,7 @@ private:
 	std::unique_ptr<PlayerHTTPServer> _http_server;
 	struct timeval _last_http_server_update = { 0, 0 };
 #ifdef DCPOMATIC_OSX
-	std::unique_ptr<PlayerDeckLinkOutput> _decklink_output;
+	std::unique_ptr<ViewerDeckLinkOutput> _decklink_output;
 #endif
 	wx_ptr<AudioDialog> _audio_dialog;
 	bool _auto_play;

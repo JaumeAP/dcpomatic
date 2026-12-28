@@ -188,7 +188,7 @@ VideoWaveformPlot::create_waveform ()
 void
 VideoWaveformPlot::set_image()
 {
-	if (!_enabled) {
+	if (!_enabled || !_viewer.last_image()) {
 		return;
 	}
 

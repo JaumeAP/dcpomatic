@@ -22,7 +22,6 @@
 #include "lib/decklink_frame.h"
 #include "lib/content_factory.h"
 #include "lib/film.h"
-#include "lib/image.h"
 #include "lib/player.h"
 #include "lib/player_video.h"
 #include "lib/text_content.h"
