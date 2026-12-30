@@ -45,3 +45,4 @@ vim-lsp.log
 
 lock
 docker/id_rsa
+.claude/
